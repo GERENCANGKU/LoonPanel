@@ -127,6 +127,7 @@ struct SubInfo: Codable, Identifiable {
     var history: [Int64] = []
     var resetDay: Int = 0
     var stale: Bool = false
+    var error: String? = nil
     var updatedAt: Date = Date()
     var id: String { name }
     var remaining: Int64 { max(0, total - used) }

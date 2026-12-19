@@ -592,35 +592,69 @@ enum Fetcher {
 
     // MARK: 订阅流量
 
+    // 流量头常挂在 302 重定向响应上，跟随跳转后就看不到了，跳转时先记下来
+    final class RedirectCapture: NSObject, URLSessionTaskDelegate {
+        var userInfoHeader: String?
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest,
+                        completionHandler: @escaping (URLRequest?) -> Void) {
+            if let header = response.value(forHTTPHeaderField: "subscription-userinfo") {
+                userInfoHeader = header
+            }
+            completionHandler(request)
+        }
+    }
+
     static func subInfo(config: SubConfig) async -> SubInfo {
-        let name = config.name.trimmingCharacters(in: .whitespaces).isEmpty
-            ? "订阅" : config.name.trimmingCharacters(in: .whitespaces)
+        let name = config.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "订阅" : config.name.trimmingCharacters(in: .whitespacesAndNewlines)
         var info = SubInfo(name: name)
         info.resetDay = Int(config.resetDay) ?? 0
-        let url = config.url.trimmingCharacters(in: .whitespaces)
-        guard let u = URL(string: url), !url.isEmpty else { return info }
+        let url = config.url.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: " ", with: "%20")
+        guard !url.isEmpty, let u = URL(string: url), u.scheme != nil else {
+            info.error = "订阅链接格式不对，检查是否粘贴完整"
+            return info
+        }
         let cached = Store.loadSubInfo(url: url)
         let uas = ["clash.meta", "clash-verge/v2.2.3", "v2rayN/6.42", "Surge/5.0",
                    "Quantumult%20X/1.5.0", "mihomo/1.18.10", "Shadowrocket/2070"]
         var bestNodes = cached?.nodeCount ?? 0
+        var lastError: String?
+        var attempts = 0
         let deadline = Date().addingTimeInterval(16)
         for ua in uas {
-            if info.ok && bestNodes > 0 { break }
+            if info.ok && (bestNodes > 0 || attempts >= 3) { break }
             if Date() > deadline { break }
+            attempts += 1
             var req = URLRequest(url: u, timeoutInterval: 6)
             req.setValue(ua, forHTTPHeaderField: "User-Agent")
             req.cachePolicy = .reloadIgnoringLocalCacheData
-            guard let (data, resp) = try? await session.data(for: req),
-                  let http = resp as? HTTPURLResponse else { continue }
-            let body = String(data: data, encoding: .utf8) ?? ""
-            bestNodes = max(bestNodes, countNodes(body))
-            if !info.ok {
-                if let header = http.value(forHTTPHeaderField: "subscription-userinfo"),
-                   parseSubHeader(header, into: &info) {
-                    // 已拿到用量
-                } else if parseSubBody(body, into: &info) {
-                    // 正文里解析到用量
+            let capture = RedirectCapture()
+            do {
+                let (data, resp) = try await session.data(for: req, delegate: capture)
+                guard let http = resp as? HTTPURLResponse else { continue }
+                let body = String(data: data, encoding: .utf8) ?? ""
+                bestNodes = max(bestNodes, countNodes(body))
+                if !info.ok {
+                    let header = http.value(forHTTPHeaderField: "subscription-userinfo")
+                        ?? capture.userInfoHeader
+                    if let header = header, parseSubHeader(header, into: &info) {
+                        // 已拿到用量
+                    } else if parseSubBody(body, into: &info,
+                                            fallbackTotalGB: Double(config.totalGB) ?? 0) {
+                        // 正文里解析到用量
+                    } else if let denied = deniedMessage(status: http.statusCode, body: body) {
+                        lastError = denied
+                    } else {
+                        lastError = "没拿到流量信息（HTTP \(http.statusCode)），换个节点或检查链接"
+                    }
                 }
+            } catch let error as URLError {
+                lastError = networkMessage(error)
+            } catch {
+                lastError = "请求失败：\(error.localizedDescription)"
             }
         }
         info.nodeCount = bestNodes
@@ -632,6 +666,7 @@ enum Fetcher {
             info.todayUsed = today
             info.history = series
             info.updatedAt = Date()
+            info.error = nil
             Store.saveSubInfo(info, url: url)
             return info
         }
@@ -640,9 +675,41 @@ enum Fetcher {
             cached.resetDay = info.resetDay
             cached.nodeCount = max(cached.nodeCount, bestNodes)
             cached.stale = true
+            cached.error = lastError
             return cached
         }
+        info.error = lastError ?? "未获取到流量"
         return info
+    }
+
+    static func deniedMessage(status: Int, body: String) -> String? {
+        let trustPattern = "IP\\s*未授权|信任\\s*IP"
+        if body.range(of: trustPattern, options: .regularExpression) != nil {
+            var ipText = ""
+            if let re = try? NSRegularExpression(
+                pattern: "当前\\s*IP[：:]\\s*(?:<[^>]+>\\s*)*([0-9a-fA-F.:]+)"),
+               let m = re.firstMatch(in: body, range: NSRange(body.startIndex..., in: body)),
+               let r = Range(m.range(at: 1), in: body) {
+                ipText = " \(body[r])"
+            }
+            return "机场拒绝：当前 IP\(ipText) 未授权，去机场后台添加信任 IP，或换直连/其他节点再刷新"
+        }
+        if status >= 400 || body.contains("访问被拒绝") {
+            return "机场拒绝访问（HTTP \(status)），检查链接是否失效，或当前节点 IP 被拦，换个节点再刷新"
+        }
+        return nil
+    }
+
+    static func networkMessage(_ error: URLError) -> String {
+        switch error.code {
+        case .timedOut: return "请求超时，当前节点到机场不通，换个节点再刷新"
+        case .notConnectedToInternet, .networkConnectionLost: return "网络不通，检查 Loon 是否开启"
+        case .cannotFindHost, .dnsLookupFailed: return "域名解析失败，检查链接或 DNS"
+        case .secureConnectionFailed, .serverCertificateUntrusted,
+             .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot:
+            return "证书校验失败，检查链接是否为 https 且未过期"
+        default: return "请求失败（\(error.code.rawValue)），换个节点再刷新"
+        }
     }
 
     static func parseSubHeader(_ header: String, into info: inout SubInfo) -> Bool {
@@ -651,7 +718,8 @@ enum Fetcher {
         for part in header.split(separator: ";") {
             let kv = part.split(separator: "=", maxSplits: 1)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
-            guard kv.count == 2, let v = Int64(kv[1]) else { continue }
+            guard kv.count == 2, let number = Double(kv[1]) else { continue }
+            let v = Int64(number)
             switch kv[0].lowercased() {
             case "upload": up = v; found = true
             case "download": down = v; found = true
@@ -668,7 +736,8 @@ enum Fetcher {
         return true
     }
 
-    static func parseSubBody(_ body: String, into info: inout SubInfo) -> Bool {
+    static func parseSubBody(_ body: String, into info: inout SubInfo,
+                             fallbackTotalGB: Double = 0) -> Bool {
         func bytes(_ pattern: String) -> Int64? {
             guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
                   let m = re.firstMatch(in: body, range: NSRange(body.startIndex..., in: body)),
@@ -683,9 +752,10 @@ enum Fetcher {
         else { return false }
         let total = bytes("(?:总(?:流量|量)|套餐流量)[：:\\s]*([0-9]+(?:\\.[0-9]+)?)\\s*(PB|TB|GB|MB|KB|B)")
         let used = bytes("已用(?:流量)?[：:\\s]*([0-9]+(?:\\.[0-9]+)?)\\s*(PB|TB|GB|MB|KB|B)")
-        info.total = total ?? 0
-        info.used = used ?? (total != nil ? max(0, total! - remaining) : 0)
-        if info.total == 0 { info.used = 0 }
+        // 正文只有剩余时按设置的总量估算，没填按 100 GB
+        let fallback = Int64((fallbackTotalGB > 0 ? fallbackTotalGB : 100) * 1073741824)
+        info.total = total ?? max(fallback, remaining)
+        info.used = used ?? max(0, info.total - remaining)
         if let re = try? NSRegularExpression(
             pattern: "(?:有效期|到期(?:时间)?|过期(?:时间)?)[：:\\s]*([12]\\d{3})[-/.](\\d{1,2})[-/.](\\d{1,2})"),
            let m = re.firstMatch(in: body, range: NSRange(body.startIndex..., in: body)),

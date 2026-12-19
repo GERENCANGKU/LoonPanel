@@ -5,7 +5,7 @@ struct ContentView: View {
     @State private var data: PanelData? = Store.load()
     @State private var subConfigs: [SubConfig] = Store.loadSubConfigs()
     @State private var subs: [SubInfo] = Store.loadSubConfigs()
-        .compactMap { Store.loadSubInfo(url: $0.url.trimmingCharacters(in: .whitespaces)) }
+        .compactMap { Store.loadSubInfo(url: $0.url.trimmingCharacters(in: .whitespacesAndNewlines)) }
     @State private var loading = false
     @State private var showSettings = false
     @AppStorage("maskIP", store: Store.defaults) private var maskIP = true
@@ -54,7 +54,9 @@ struct ContentView: View {
                 }
             }
             .refreshable { await refresh() }
-            .sheet(isPresented: $showSettings) {
+            .sheet(isPresented: $showSettings, onDismiss: {
+                Task { await refreshSubs() }
+            }) {
                 SettingsView(maskIP: $maskIP, subConfigs: $subConfigs)
             }
             .task { await refresh() }
@@ -192,9 +194,19 @@ struct ContentView: View {
         loading = false
     }
 
+    func refreshSubs() async {
+        subConfigs = Store.loadSubConfigs()
+        subs = await fetchSubs()
+    }
+
     func fetchSubs() async -> [SubInfo] {
-        let configs = subConfigs.filter {
-            !$0.url.trimmingCharacters(in: .whitespaces).isEmpty
+        // 以保存的配置为准，避免设置里刚填的链接没同步到页面状态
+        let stored = Store.loadSubConfigs()
+        let source = stored.contains {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        } ? stored : subConfigs
+        let configs = source.filter {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
         if configs.isEmpty { return [] }
         return await withTaskGroup(of: (Int, SubInfo).self) { group in
@@ -269,10 +281,17 @@ struct SubCardView: View {
                     .foregroundColor(.white.opacity(0.6))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                if sub.stale, let error = sub.error, !error.isEmpty {
+                    Text("刷新失败：\(error)（显示缓存）")
+                        .font(.system(size: 10))
+                        .foregroundColor(.orange)
+                        .lineLimit(3)
+                }
             } else {
-                Text("未获取到流量")
-                    .font(.system(size: 13))
-                    .foregroundColor(.white.opacity(0.7))
+                Text(sub.error ?? "未获取到流量")
+                    .font(.system(size: 12))
+                    .foregroundColor(.orange)
+                    .lineLimit(4)
                     .padding(.vertical, 12)
             }
         }

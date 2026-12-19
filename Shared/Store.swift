@@ -20,10 +20,20 @@ enum Store {
     }
 
     static func loadSubConfigs() -> [SubConfig] {
-        if let raw = defaults.data(forKey: "subConfigs"),
-           let list = try? JSONDecoder().decode([SubConfig].self, from: raw), !list.isEmpty {
-            return list
+        // App Group 与本机各存一份，签名后分组不可用时链接也不丢
+        var candidates: [[SubConfig]] = []
+        for store in [defaults, UserDefaults.standard] {
+            if let raw = store.data(forKey: "subConfigs"),
+               let list = try? JSONDecoder().decode([SubConfig].self, from: raw), !list.isEmpty {
+                candidates.append(list)
+            }
         }
+        if let withURL = candidates.first(where: {
+            $0.contains { !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        }) {
+            return withURL
+        }
+        if let first = candidates.first { return first }
         var migrated: [SubConfig] = []
         for i in 1...2 {
             if let url = UserDefaults.standard.string(forKey: "subURL\(i)"), !url.isEmpty {
@@ -35,6 +45,7 @@ enum Store {
     static func saveSubConfigs(_ list: [SubConfig]) {
         if let raw = try? JSONEncoder().encode(list) {
             defaults.set(raw, forKey: "subConfigs")
+            UserDefaults.standard.set(raw, forKey: "subConfigs")
         }
     }
     static func subKey(_ url: String) -> String {
@@ -45,11 +56,17 @@ enum Store {
     static func saveSubInfo(_ info: SubInfo, url: String) {
         if let raw = try? JSONEncoder().encode(info) {
             defaults.set(raw, forKey: subKey(url) + ".info")
+            UserDefaults.standard.set(raw, forKey: subKey(url) + ".info")
         }
     }
     static func loadSubInfo(url: String) -> SubInfo? {
-        guard let raw = defaults.data(forKey: subKey(url) + ".info") else { return nil }
-        return try? JSONDecoder().decode(SubInfo.self, from: raw)
+        for store in [defaults, UserDefaults.standard] {
+            if let raw = store.data(forKey: subKey(url) + ".info"),
+               let info = try? JSONDecoder().decode(SubInfo.self, from: raw) {
+                return info
+            }
+        }
+        return nil
     }
     static func recordSubUsage(url: String, remaining: Int64) -> (Int64, [Int64]) {
         let cal = Calendar.current
