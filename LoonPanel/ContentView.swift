@@ -681,9 +681,23 @@ struct SubCardView: View {
         return parts.count > 1 ? String(parts[1]) : ""
     }
 
-    var expireDays: Int? {
+    var expireSeconds: Double? {
         guard sub.expire > 0 else { return nil }
-        return Int(ceil(Double(sub.expire) - Date().timeIntervalSince1970) / 86400)
+        return Double(sub.expire) - Date().timeIntervalSince1970
+    }
+
+    var expireDays: Int? {
+        guard let seconds = expireSeconds else { return nil }
+        return Int(seconds / 86400)
+    }
+
+    var expireText: String? {
+        guard let seconds = expireSeconds else { return nil }
+        if seconds <= 0 { return "已到期" }
+        if seconds < 86400 {
+            return "到期 \(max(1, Int(ceil(seconds / 3600)))) 小时"
+        }
+        return "到期 \(Int(seconds / 86400)) 天"
     }
 
     var resetDays: Int? {
@@ -738,8 +752,8 @@ struct SubCardView: View {
 
     var expireLine: String {
         var parts: [String] = []
-        if let e = expireDays {
-            parts.append(e >= 0 ? "到期 \(e) 天" : "已到期")
+        if let text = expireText {
+            parts.append(text)
         } else {
             parts.append("长期有效")
         }
@@ -752,14 +766,13 @@ struct SubCardView: View {
     }
 
     var expireShort: String {
-        if let e = expireDays { return e >= 0 ? "到期 \(e) 天" : "已到期" }
-        return "长期"
+        expireText ?? "长期"
     }
 
     var statusText: String {
         if sub.stale { return "缓存" }
         if !sub.ok { return "失败" }
-        if let e = expireDays, e <= 0 { return "已到期" }
+        if let seconds = expireSeconds, seconds <= 0 { return "已到期" }
         if sub.total > 0 && sub.remainRatio <= 0.2 { return "偏低" }
         if let e = expireDays, e <= 7 { return "偏低" }
         return "正常"

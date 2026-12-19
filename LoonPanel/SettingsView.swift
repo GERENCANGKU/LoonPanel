@@ -4,6 +4,7 @@ import UIKit
 struct SettingsView: View {
     @State private var currentIcon: String? = UIApplication.shared.alternateIconName
     @State private var iconError: String?
+    @State private var iconHint: String?
     @State private var saveStatus: String?
     @AppStorage("mediumAutoMin", store: Store.defaults) private var mediumAutoMin = 10
     @AppStorage("largeAutoMin", store: Store.defaults) private var largeAutoMin = 10
@@ -63,13 +64,21 @@ struct SettingsView: View {
                         .foregroundColor(.secondary)
                 }
                 Section("App 图标") {
-                    iconRow(name: "默认", iconName: nil)
-                    iconRow(name: "图标2", iconName: "AppIcon2")
+                    iconRow(name: "默认（黑猫）", iconName: nil)
+                    iconRow(name: "图标2（黄猫）", iconName: "AppIcon2")
                     if let iconError {
                         Text(iconError)
                             .font(.footnote)
                             .foregroundColor(.red)
                     }
+                    if let iconHint {
+                        Text(iconHint)
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
+                    Text("当前图标：\(currentIcon == nil ? "默认" : (currentIcon ?? "")) · 支持切换：\(UIApplication.shared.supportsAlternateIcons ? "是" : "否")")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                 }
                 ForEach(0..<4, id: \.self) { index in
                     Section("订阅 \(index + 1)") {
@@ -155,17 +164,26 @@ extension SettingsView {
     @ViewBuilder
     func iconRow(name: String, iconName: String?) -> some View {
         Button {
-            guard UIApplication.shared.alternateIconName != iconName else { return }
+            guard UIApplication.shared.alternateIconName != iconName else {
+                iconError = nil
+                iconHint = "已经是这个图标了，点另一个可以切换。"
+                return
+            }
             guard UIApplication.shared.supportsAlternateIcons else {
+                iconHint = nil
                 iconError = "当前安装包不支持切换图标，请装最新版后重试。"
                 return
             }
             iconError = nil
+            iconHint = nil
             UIApplication.shared.setAlternateIconName(iconName) { error in
                 DispatchQueue.main.async {
                     currentIcon = UIApplication.shared.alternateIconName
                     if let error {
-                        iconError = "切换失败：\(error.localizedDescription)"
+                        let ns = error as NSError
+                        iconError = "切换失败（\(ns.domain) \(ns.code)）：\(error.localizedDescription)"
+                    } else {
+                        iconHint = "已切换到\(name)，回桌面查看。"
                     }
                 }
             }

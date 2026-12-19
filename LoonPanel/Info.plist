@@ -26,22 +26,23 @@
 		<dict>
 			<key>CFBundleIconFiles</key>
 			<array>
-				<string>AppIcon</string>
+				<string>AppIcon60x60</string>
 			</array>
 			<key>CFBundleIconName</key>
 			<string>AppIcon</string>
 		</dict>
-	</dict>
-	<key>CFBundleAlternateIcons</key>
-	<dict>
-		<key>AppIcon2</key>
+		<key>CFBundleAlternateIcons</key>
 		<dict>
-			<key>CFBundleIconFiles</key>
-			<array>
+			<key>AppIcon2</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIcon2-60x60</string>
+					<string>AppIcon2-76x76</string>
+				</array>
+				<key>CFBundleIconName</key>
 				<string>AppIcon2</string>
-			</array>
-			<key>CFBundleIconName</key>
-			<string>AppIcon2</string>
+			</dict>
 		</dict>
 	</dict>
 	<key>LSRequiresIPhoneOS</key>
