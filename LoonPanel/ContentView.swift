@@ -15,27 +15,26 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 topBar
                 ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     if let data = data {
-                        VStack(alignment: .leading, spacing: 8) {
+                        // 第一卡（中号式）：中号头 + 双栈 + 风险检测八家，同一卡内
+                        VStack(alignment: .leading, spacing: 4) {
                             UnifiedIPHeaderView(data: data, mask: maskIP, source: .medium)
                             ipBadges(data)
+                            Spacer().frame(height: 2)
+                            riskContent(data)
                         }
-                        .padding(10)
+                        .padding(12)
                         .background(Color(.secondarySystemBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                        // 第二卡（大号式）：大号头（评分条 + 风险行）+ 左 AI 单列、右流媒体双列
                         VStack(alignment: .leading, spacing: 8) {
-                            UnifiedIPHeaderView(data: data, mask: maskIP, source: .large)
-                            ipBadges(data)
+                            LargeHeaderView(data: data, mask: maskIP)
+                            serviceColumns(data)
                         }
-                        .padding(10)
+                        .padding(14)
                         .background(Color(.secondarySystemBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        riskSection(data)
-                        serviceSection(title: "AI 检测", count: "\(data.aiOk)/\(data.ai.count) 可用",
-                                       items: data.ai, columns: 3)
-                        serviceSection(title: "流媒体", count: "\(data.streamOk)/\(data.stream.count) 可看",
-                                       items: data.stream, columns: 3)
+                        .clipShape(RoundedRectangle(cornerRadius: 18))
                     } else {
                         Text(loading ? "检测中…" : "暂无数据，下拉刷新")
                             .foregroundColor(.secondary)
@@ -97,14 +96,16 @@ struct ContentView: View {
                 IPBadge(ip: data.localV4, v6: false, mask: maskIP)
                 IPBadge(ip: data.localV6, v6: true, mask: maskIP)
             }
+            .frame(maxWidth: .infinity)
             VStack(spacing: 5) {
                 IPBadge(ip: data.nodeV4, v6: false, mask: maskIP)
                 IPBadge(ip: data.nodeV6, v6: true, mask: maskIP)
             }
+            .frame(maxWidth: .infinity)
         }
     }
 
-    func riskSection(_ data: PanelData) -> some View {
+    func riskContent(_ data: PanelData) -> some View {
         let risks = data.risks.isEmpty ? RiskItem.placeholders : data.risks
         let worst = risks.filter { $0.level < 4 }.max { $0.level < $1.level }
         return VStack(alignment: .leading, spacing: 6) {
@@ -113,8 +114,8 @@ struct ContentView: View {
             } label: {
                 HStack(spacing: 6) {
                     Text("风险检测")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.primary)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.secondary)
                     Spacer()
                     if let worst = worst {
                         Pill(text: "最严重 \(worst.name) \(worst.text)", color: worst.color, fontSize: 10)
@@ -123,33 +124,55 @@ struct ContentView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            HStack(alignment: .top, spacing: 16) {
-                VStack(spacing: 4) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(spacing: 2) {
                     ForEach(Array(risks.prefix(4))) { RiskRow(item: $0) }
                 }
-                VStack(spacing: 4) {
+                .frame(maxWidth: .infinity)
+                VStack(spacing: 2) {
                     ForEach(Array(risks.dropFirst(4))) { RiskRow(item: $0) }
                 }
+                .frame(maxWidth: .infinity)
             }
         }
-        .padding(10)
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
-    func serviceSection(title: String, count: String, items: [ServiceItem], columns: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title).font(.system(size: 13, weight: .semibold))
-                Spacer()
-                Text(count).font(.system(size: 11)).foregroundColor(.secondary)
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns), spacing: 6) {
-                ForEach(items) { ServicePill(item: $0) }
+    // 大号卡下方左右两栏：左 AI 单列、右流媒体双列，宽度约 36% / 64%
+    func serviceColumns(_ data: PanelData) -> some View {
+        // 照原大号：左右 flex 1:2，内面板 padding [6,8]、标题高 18、标题与内容 gap 8；
+        // AI 9 行行距 7，流媒体 6 行行距拉开到与 AI 等高
+        let aiContent = CGFloat(max(1, data.ai.count)) * 20 + CGFloat(max(0, data.ai.count - 1)) * 7
+        let height = 12 + 18 + 8 + aiContent
+        return GeometryReader { geo in
+            HStack(alignment: .top, spacing: 10) {
+                servicePanel(title: "AI 检测", count: "\(data.aiOk)/\(data.ai.count) 可用",
+                             items: data.ai, columns: 1, rowSpacing: 7)
+                    .frame(width: (geo.size.width - 10) / 3)
+                servicePanel(title: "流媒体", count: "\(data.streamOk)/\(data.stream.count) 可看",
+                             items: data.stream, columns: 2, rowSpacing: 23)
+                    .frame(width: (geo.size.width - 10) * 2 / 3)
             }
         }
-        .padding(10)
-        .background(Color(.secondarySystemBackground))
+        .frame(height: height)
+    }
+
+    func servicePanel(title: String, count: String, items: [ServiceItem], columns: Int, rowSpacing: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 4) {
+                Text(title).font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer()
+                Text(count).font(.system(size: 10)).foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+            ServiceGrid(items: items, columns: columns, spacing: 10, rowSpacing: rowSpacing)
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(.tertiarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 

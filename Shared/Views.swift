@@ -5,15 +5,15 @@ struct Pill: View {
     var color: Color
     var fontSize: CGFloat = 11
     var width: CGFloat? = nil
+    var height: CGFloat = 20
     var body: some View {
         Text(text)
             .font(.system(size: fontSize, weight: .semibold))
             .foregroundColor(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.65)
+            .minimumScaleFactor(0.6)
             .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .frame(width: width)
+            .frame(width: width, height: height)
             .background(color)
             .clipShape(Capsule())
     }
@@ -35,6 +35,7 @@ struct RiskRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Pill(text: item.text, color: item.color, fontSize: 10, width: 74)
         }
+        .frame(height: 20)
     }
 }
 
@@ -62,13 +63,15 @@ struct ServicePill: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(0.55)
+                .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity)
                 .frame(height: 20)
                 .background(item.color)
                 .clipShape(Capsule())
         }
         .frame(maxWidth: .infinity)
+        .frame(height: 20)
     }
     var iconKey: String {
         switch item.name {
@@ -137,7 +140,8 @@ struct IPBadge: View {
         }
         .foregroundColor(.white)
         .padding(.horizontal, 7)
-        .padding(.vertical, 3)
+        .frame(maxWidth: .infinity)
+        .frame(height: 22)
         .background(ip == nil ? Color.gray : Color(red: 0.20, green: 0.78, blue: 0.35))
         .clipShape(Capsule())
     }
@@ -363,7 +367,7 @@ struct LargeHeaderView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Text("\(head.flag) \(head.place)")
-                    .font(.system(size: compact ? 14 : 16, weight: .semibold))
+                    .font(.system(size: compact ? 14 : 15, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer()
@@ -374,7 +378,7 @@ struct LargeHeaderView: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(maskedIP(head.ip, mask: mask))
-                        .font(.system(size: compact ? 17 : 22, weight: .bold))
+                        .font(.system(size: compact ? 17 : 19, weight: .bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     if !subtitle(head).isEmpty {
@@ -428,7 +432,7 @@ struct UnifiedIPHeaderView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Text("\(head.flag) \(head.place)")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer()
@@ -438,7 +442,7 @@ struct UnifiedIPHeaderView: View {
             }
             HStack(alignment: .center, spacing: 8) {
                 Text(maskedIP(head.ip, mask: mask))
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(size: 19, weight: .bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .layoutPriority(1)
@@ -488,6 +492,38 @@ struct UnifiedIPHeaderView: View {
                      ? Color(red: 0.20, green: 0.78, blue: 0.35)
                      : Color(red: 1.0, green: 0.58, blue: 0.0),
                  fontSize: 11)
+        }
+    }
+}
+
+
+// 等宽行网格：不用 LazyVGrid 的 flexible 列（会被内容最小宽度撑得不等宽），
+// 改成逐行 HStack，每格 maxWidth .infinity 等分，末行补空位保持列宽一致。
+struct ServiceGrid: View {
+    var items: [ServiceItem]
+    var columns: Int
+    var spacing: CGFloat = 6
+    var rowSpacing: CGFloat? = nil
+    var body: some View {
+        VStack(spacing: rowSpacing ?? spacing) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: spacing) {
+                    ForEach(row) { item in
+                        ServicePill(item: item)
+                            .frame(maxWidth: .infinity)
+                    }
+                    ForEach(0..<(columns - row.count), id: \.self) { _ in
+                        Color.clear
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 20)
+                    }
+                }
+            }
+        }
+    }
+    var rows: [[ServiceItem]] {
+        stride(from: 0, to: items.count, by: columns).map {
+            Array(items[$0..<min($0 + columns, items.count)])
         }
     }
 }
