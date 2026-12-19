@@ -79,6 +79,8 @@ enum Fetcher {
         }
         if current.risks.isEmpty { current.risks = RiskItem.placeholders }
         let oldIP = current.ip
+        let oldRiskIP = current.mediumHead?.ip ?? oldIP
+        var riskIP = oldRiskIP
         var headerOK = false
 
         await withTaskGroup(of: Section.self) { group in
@@ -91,12 +93,20 @@ enum Fetcher {
                 switch section {
                 case .header(let head, let fraud, let exitLoc):
                     headerOK = head.ip != "—"
+                    // 风险八家查中号头显示的 IP，与官网看到的出口一致；中号缺失时才用顶层 IP
+                    if let m = head.mediumHead, m.ip != "—", !m.ip.isEmpty {
+                        riskIP = m.ip
+                    } else {
+                        riskIP = head.ip
+                    }
                     if headerOK && oldIP != "—" && head.ip != oldIP {
-                        current.risks = RiskItem.placeholders
                         current.stream = streamServices.map { ServiceItem(name: $0.name, status: "unknown") }
                     }
+                    if riskIP != "—" && oldRiskIP != "—" && riskIP != oldRiskIP {
+                        current.risks = RiskItem.placeholders
+                    }
                     current = applyHeader(current, head)
-                    let ip = head.ip
+                    let ip = riskIP
                     group.addTask {
                         .risks(ip != "—" ? await checkRisk(ip: ip, fraud: fraud)
                                          : RiskItem.placeholders)
@@ -107,7 +117,7 @@ enum Fetcher {
                                                keepOld: !headerOK || current.ip == oldIP)
                 case .risks(let items):
                     current.risks = mergeRisks(old: current.risks, new: items,
-                                               keepOld: current.ip == oldIP)
+                                               keepOld: riskIP == oldRiskIP)
                 case .stream(let items):
                     current.stream = mergeServices(old: current.stream, new: items,
                                                    keepOld: !headerOK || current.ip == oldIP)
@@ -203,6 +213,22 @@ enum Fetcher {
                 head.nativeLabel = res ? "原生" : "广播"
             }
             if let f = num(m["fraudScore"]) { fraud = Int(f.rounded()) }
+            // 该接口有时不返回 isResidential（如 IPv6 出口），用已有风险接口按这个 IP 补家宽/原生
+            if head.typeLabel.isEmpty {
+                let enc = ip.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ip
+                if let nc = await json("https://ip.net.coffee/api/iprisk/\(enc)", timeout: 5) {
+                    if let res = nc["isResidential"] as? Bool {
+                        head.typeLabel = res ? "家宽" : "机房"
+                        head.nativeLabel = res ? "原生" : "广播"
+                    } else if let ct = nc["company_type"] as? String {
+                        head.typeLabel = ["hosting": "机房", "residential": "家宽",
+                                          "mobile": "移动", "corporate": "企业"][ct] ?? ""
+                    }
+                    if let bc = nc["isBroadcast"] as? Bool {
+                        head.nativeLabel = bc ? "广播" : "原生"
+                    }
+                }
+            }
             data.mediumHead = head
         }
         // 大号头：只用这一套数据
@@ -242,7 +268,7 @@ enum Fetcher {
             }
             data.largeHead = head
         }
-        // 顶层字段供小组件与风险检测用：优先大号，缺了用中号，不拼字段
+        // 顶层字段供小组件用：优先大号，缺了用中号，不拼字段；风险检测单独取中号头 IP
         if let l = data.largeHead {
             data.ip = l.ip; data.countryCode = l.countryCode; data.city = l.city
             data.asn = l.asn; data.org = l.org
@@ -492,27 +518,32 @@ enum Fetcher {
 
     static func checkOneAI(_ s: AIService) async -> ServiceItem {
         if s.url == "meta" {
+            // 与原大号组件一致：403/验证码先当 bot，再用 favicon 兜底判可用，
+            // 不能一见 403 就判红（实际能连上时常是机器人拦截）
             var status: String? = nil
-            if let (t, code) = await text("https://www.meta.ai/", timeout: 6) {
+            if let (t, code) = await text("https://www.meta.ai/", timeout: 10) {
                 if code == 200 {
                     if t.range(of: "not available in your (region|country)", options: [.regularExpression, .caseInsensitive]) != nil {
                         status = "blocked"
                     } else if t.contains("Meta AI") || t.contains("meta.ai") {
                         status = "ok"
-                    } else if t.range(of: "verify you are human|captcha|unusual traffic|just a moment",
+                    } else if t.range(of: "verify you are human|captcha|unusual traffic|are you a robot|just a moment|checking your browser",
                                       options: [.regularExpression, .caseInsensitive]) != nil {
-                        status = "blocked"
+                        status = "bot"
                     } else { status = "unknown" }
                 } else if code == 403 || code == 429 {
                     status = t.range(of: "not available in your (region|country)",
-                                     options: [.regularExpression, .caseInsensitive]) != nil ? "blocked" : "blocked"
+                                     options: [.regularExpression, .caseInsensitive]) != nil ? "blocked" : "bot"
                 }
             }
             if status == "ok" { return ServiceItem(name: s.name, status: "ok") }
             if status == "blocked" { return ServiceItem(name: s.name, status: "blocked") }
-            if let (_, code) = await request("https://www.meta.ai/favicon.ico", timeout: 6), code == 200 {
-                return ServiceItem(name: s.name, status: "ok")
+            for fav in ["https://www.meta.ai/favicon.ico", "https://muse.ai/favicon.ico"] {
+                if let (_, code) = await request(fav, timeout: 6), code == 200 {
+                    return ServiceItem(name: s.name, status: "ok")
+                }
             }
+            if status == "bot" { return ServiceItem(name: s.name, status: "blocked") }
             return ServiceItem(name: s.name, status: status ?? "unreachable")
         }
         if s.url == "gemini" {
@@ -636,17 +667,20 @@ enum Fetcher {
             return info
         }
         let cached = Store.loadSubInfo(url: url)
-        let uas = ["clash.meta", "clash-verge/v2.2.3", "v2rayN/6.42", "Surge/5.0",
-                   "Quantumult%20X/1.5.0", "mihomo/1.18.10", "Shadowrocket/2070"]
+        let uas = ["clash.meta/v1.18.10", "ClashforWindows/0.20.39", "clash-verge/v2.2.3",
+                   "mihomo/1.18.10", "v2rayN/6.42", "Surge/5.0",
+                   "Quantumult X/1.5.0", "Shadowrocket/2070", "sing-box/1.11.0"]
         var bestNodes = cached?.nodeCount ?? 0
         var lastError: String?
         var attempts = 0
-        let deadline = Date().addingTimeInterval(16)
+        let deadline = Date().addingTimeInterval(14)
         for ua in uas {
+            if Task.isCancelled { break }
             if info.ok && (bestNodes > 0 || attempts >= 3) { break }
-            if Date() > deadline { break }
+            let remaining = deadline.timeIntervalSinceNow
+            if remaining <= 0.5 { break }
             attempts += 1
-            var req = URLRequest(url: u, timeoutInterval: 6)
+            var req = URLRequest(url: u, timeoutInterval: min(6, remaining))
             req.setValue(ua, forHTTPHeaderField: "User-Agent")
             req.cachePolicy = .reloadIgnoringLocalCacheData
             let capture = RedirectCapture()
@@ -658,19 +692,25 @@ enum Fetcher {
                 if !info.ok {
                     let header = http.value(forHTTPHeaderField: "subscription-userinfo")
                         ?? capture.userInfoHeader
-                    if let header = header, parseSubHeader(header, into: &info) {
+                    let bodyHeader = body.range(of: "subscription-userinfo[:=]\\s*([^\\r\\n]+)",
+                                                options: [.regularExpression, .caseInsensitive])
+                        .map { String(body[$0]) }
+                    if let header = header ?? bodyHeader, parseSubHeader(header, into: &info) {
                         // 已拿到用量
                     } else if parseSubBody(body, into: &info,
                                             fallbackTotalGB: Double(config.totalGB) ?? 0) {
                         // 正文里解析到用量
                     } else if let denied = deniedMessage(status: http.statusCode, body: body) {
-                        lastError = denied
-                    } else {
-                        lastError = "没拿到流量信息（HTTP \(http.statusCode)），换个节点或检查链接"
+                        // 拒绝原因最具体，保留不被后续 UA 的超时覆盖
+                        if lastError == nil || !lastError!.contains("机场拒绝") { lastError = denied }
+                    } else if lastError == nil {
+                        lastError = "机场没返回流量信息（HTTP \(http.statusCode)），链接可能失效或需在机场后台开启流量显示"
                     }
                 }
             } catch let error as URLError {
-                lastError = networkMessage(error)
+                if lastError == nil || !lastError!.contains("机场拒绝") {
+                    lastError = networkMessage(error)
+                }
             } catch {
                 lastError = "请求失败：\(error.localizedDescription)"
             }

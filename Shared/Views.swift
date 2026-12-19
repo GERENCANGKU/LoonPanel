@@ -170,7 +170,7 @@ struct ScoreBarView: View {
             let pos = w * CGFloat(min(100, max(0, score))) / 100
             let badgeW: CGFloat = 68
             let badgeX = min(max(pos, badgeW / 2), max(badgeW / 2, w - badgeW / 2))
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 4) {
                 ZStack(alignment: .topLeading) {
                     Pill(text: "\(score)分 \(grade)", color: badgeColor, fontSize: 11)
                         .frame(width: badgeW)
@@ -180,7 +180,7 @@ struct ScoreBarView: View {
                         .foregroundColor(badgeColor)
                         .offset(x: pos - 5, y: 17)
                 }
-                .frame(height: 27)
+                .frame(height: 30)
                 HStack(spacing: 2) {
                     ForEach(Array(Self.segments.enumerated()), id: \.offset) { _, seg in
                         RoundedRectangle(cornerRadius: 3)
@@ -200,7 +200,7 @@ struct ScoreBarView: View {
                 }
             }
         }
-        .frame(height: 48)
+        .frame(height: 54)
     }
 }
 
@@ -307,8 +307,8 @@ struct MediumHeaderView: View {
     var compact: Bool = false
     var body: some View {
         let head = data.mediumHeadOrFallback
-        let worst = data.risks.filter { $0.level < 4 }.max { $0.level < $1.level }
-        VStack(alignment: .leading, spacing: 3) {
+        // 不再放最严重风险徽章（与下方「最严重」重复），位置全给副标题
+        VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text("\(head.flag) \(head.place)")
                     .font(.system(size: compact ? 14 : 16, weight: .semibold))
@@ -319,30 +319,23 @@ struct MediumHeaderView: View {
                     .font(.system(size: 10))
                     .foregroundColor(.secondary)
             }
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(maskedIP(head.ip, mask: mask))
-                        .font(.system(size: compact ? 17 : 22, weight: .bold))
-                        .lineLimit(1)
+            // IP 左、ASN · 服务商 · 家宽/机房 · 原生/广播 右
+            HStack(alignment: .center, spacing: 10) {
+                Text(maskedIP(head.ip, mask: mask))
+                    .font(.system(size: compact ? 17 : 22, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .layoutPriority(1)
+                if !subtitle(head).isEmpty {
+                    Text(subtitle(head))
+                        .font(.system(size: compact ? 10.5 : 11, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.7)
-                    if !subtitle(head).isEmpty {
-                        Text(subtitle(head))
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.secondary)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let worst = worst {
-                    Pill(text: worst.text, color: worst.color, fontSize: 11)
-                } else if !head.typeLabel.isEmpty {
-                    Pill(text: head.typeLabel,
-                         color: head.typeLabel == "家宽"
-                             ? Color(red: 0.20, green: 0.78, blue: 0.35)
-                             : Color(red: 1.0, green: 0.58, blue: 0.0),
-                         fontSize: 11)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Spacer()
                 }
             }
         }
@@ -350,7 +343,8 @@ struct MediumHeaderView: View {
     func subtitle(_ head: IPHead) -> String {
         var parts: [String] = []
         if !head.asn.isEmpty { parts.append(head.asn) }
-        let orgName = HeaderView.cleanOrg(head.org, limit: compact ? 24 : 48)
+        // 服务商名限长，给后面的家宽/机房 · 原生/广播留位置，长地址不把它们挤掉
+        let orgName = HeaderView.cleanOrg(head.org, limit: compact ? 24 : 40)
         if !orgName.isEmpty { parts.append(orgName) }
         if !head.typeLabel.isEmpty { parts.append(head.typeLabel) }
         if !head.nativeLabel.isEmpty { parts.append(head.nativeLabel) }
@@ -383,25 +377,24 @@ struct LargeHeaderView: View {
                         .minimumScaleFactor(0.7)
                     if !subtitle(head).isEmpty {
                         Text(subtitle(head))
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 10.5, weight: .medium))
                             .foregroundColor(.secondary)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                     }
                     if !head.riskLine.isEmpty {
                         Text(head.riskLine)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 10.5, weight: .medium))
                             .foregroundColor(Color(red: 1.0, green: 0.58, blue: 0.0))
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
                 if let score = head.score {
                     ScoreBarView(score: score, grade: head.grade)
-                        .frame(maxWidth: .infinity)
+                        .frame(width: compact ? 140 : 152)
                 }
             }
         }
@@ -429,7 +422,8 @@ struct UnifiedIPHeaderView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        // 中号头不放最严重风险徽章（与下方「最严重」重复），位置全给副标题
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("\(head.flag) \(head.place)")
                     .font(.system(size: 15, weight: .semibold))
@@ -440,7 +434,8 @@ struct UnifiedIPHeaderView: View {
                     .font(.system(size: 10))
                     .foregroundColor(.secondary)
             }
-            HStack(alignment: .center, spacing: 8) {
+            // IP 左、ASN · 服务商 · 家宽/机房 · 原生/广播 右
+            HStack(alignment: .center, spacing: 12) {
                 Text(maskedIP(head.ip, mask: mask))
                     .font(.system(size: 19, weight: .bold))
                     .lineLimit(1)
@@ -451,7 +446,7 @@ struct UnifiedIPHeaderView: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(.secondary)
                         .lineLimit(2)
-                        .minimumScaleFactor(0.55)
+                        .minimumScaleFactor(0.7)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
@@ -462,11 +457,12 @@ struct UnifiedIPHeaderView: View {
         }
     }
 
-    // ASN · 服务商 · 家宽/机房 · 原生/广播（头二另带人类%），长服务商名靠缩字号/换行完整显示
+    // ASN · 服务商 · 家宽/机房 · 原生/广播（头二另带人类%）；
+    // 服务商名限长 + 缩字号，长地址时也保证后面两项显示得下
     var subtitle: String {
         var parts: [String] = []
         if !head.asn.isEmpty { parts.append(head.asn) }
-        let orgName = HeaderView.cleanOrg(head.org, limit: 80)
+        let orgName = HeaderView.cleanOrg(head.org, limit: 40)
         if !orgName.isEmpty { parts.append(orgName) }
         if !head.typeLabel.isEmpty { parts.append(head.typeLabel) }
         if !head.nativeLabel.isEmpty { parts.append(head.nativeLabel) }
@@ -476,6 +472,7 @@ struct UnifiedIPHeaderView: View {
         return parts.joined(separator: " · ")
     }
 
+    // 只有大号源保留评分徽章；中号源不放徽章，避免与下方「最严重」重复
     @ViewBuilder
     var badge: some View {
         if source == .large, let score = head.score {
@@ -483,14 +480,6 @@ struct UnifiedIPHeaderView: View {
                  color: score >= 70 ? Color(red: 0.20, green: 0.78, blue: 0.35)
                       : score >= 50 ? Color(red: 1.0, green: 0.58, blue: 0.0)
                       : Color(red: 1.0, green: 0.23, blue: 0.19),
-                 fontSize: 11)
-        } else if let worst = data.risks.filter({ $0.level < 4 }).max(by: { $0.level < $1.level }) {
-            Pill(text: worst.text, color: worst.color, fontSize: 11)
-        } else if !head.typeLabel.isEmpty {
-            Pill(text: head.typeLabel,
-                 color: head.typeLabel == "家宽"
-                     ? Color(red: 0.20, green: 0.78, blue: 0.35)
-                     : Color(red: 1.0, green: 0.58, blue: 0.0),
                  fontSize: 11)
         }
     }

@@ -1,6 +1,32 @@
 import Foundation
+import Security
 
 enum Store {
+    // 钥匙串备份：删 App 重装（同证书签名）后链接还能找回，不随本机存储一起丢
+    static func keychainSave(_ data: Data) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.gerencangku.LoonPanel",
+            kSecAttrAccount as String: "subConfigs",
+        ]
+        SecItemDelete(query as CFDictionary)
+        var add = query
+        add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(add as CFDictionary, nil)
+    }
+    static func keychainLoad() -> Data? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.gerencangku.LoonPanel",
+            kSecAttrAccount as String: "subConfigs",
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
+        return item as? Data
+    }
     static let groupID = "group.com.gerencangku.loonpanel"
     static var defaults: UserDefaults {
         UserDefaults(suiteName: groupID) ?? .standard
@@ -22,9 +48,12 @@ enum Store {
     static func loadSubConfigs() -> [SubConfig] {
         // App Group 与本机各存一份，逐项合并取非空字段，任一处被清空也不丢链接
         var merged: [SubConfig] = []
-        for store in [defaults, UserDefaults.standard] {
-            guard let raw = store.data(forKey: "subConfigs"),
-                  let list = try? JSONDecoder().decode([SubConfig].self, from: raw) else { continue }
+        var raws: [Data] = []
+        if let raw = defaults.data(forKey: "subConfigs") { raws.append(raw) }
+        if let raw = UserDefaults.standard.data(forKey: "subConfigs") { raws.append(raw) }
+        if let raw = keychainLoad() { raws.append(raw) }
+        for raw in raws {
+            guard let list = try? JSONDecoder().decode([SubConfig].self, from: raw) else { continue }
             for (i, cfg) in list.enumerated() {
                 while merged.count <= i { merged.append(SubConfig()) }
                 if merged[i].name.isEmpty { merged[i].name = cfg.name }
@@ -67,6 +96,7 @@ enum Store {
         if let raw = try? JSONEncoder().encode(list) {
             defaults.set(raw, forKey: "subConfigs")
             UserDefaults.standard.set(raw, forKey: "subConfigs")
+            keychainSave(raw)
         }
         // 纯文本备份键，JSON 出问题时还能恢复链接
         for i in 0..<4 {

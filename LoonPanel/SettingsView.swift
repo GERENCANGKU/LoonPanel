@@ -4,6 +4,7 @@ import UIKit
 struct SettingsView: View {
     @State private var currentIcon: String? = UIApplication.shared.alternateIconName
     @State private var iconError: String?
+    @State private var saveStatus: String?
     @Binding var maskIP: Bool
     @Binding var subConfigs: [SubConfig]
     @Environment(\.dismiss) private var dismiss
@@ -45,9 +46,20 @@ struct SettingsView: View {
                 Section {
                     Button("保存订阅") {
                         Store.saveSubConfigs(subConfigs)
-                        dismiss()
+                        // 保存后立刻读回验证，读到几条显示几条，没存住当场能看出来
+                        let back = Store.loadSubConfigs().filter {
+                            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        }.count
+                        saveStatus = back > 0 ? "已保存 \(back) 个订阅，返回首页查看流量。"
+                                              : "没有保存成功，请检查链接是否填在订阅链接栏。"
+                        if back > 0 { dismiss() }
                     }
-                    Text("链接只保存在本机，填完点保存。删除 App 会连链接一起删，覆盖安装不影响。")
+                    if let saveStatus {
+                        Text(saveStatus)
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
+                    Text("链接只保存在本机，填完点保存。覆盖安装不影响，签名时不要改 Bundle ID。")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }

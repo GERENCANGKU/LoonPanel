@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var subs: [SubInfo] = Store.loadSubConfigs()
         .compactMap { Store.loadSubInfo(url: $0.url.trimmingCharacters(in: .whitespacesAndNewlines)) }
     @State private var loading = false
+    @State private var subsLoading = false
     @State private var showSettings = false
     @AppStorage("maskIP", store: Store.defaults) private var maskIP = true
 
@@ -18,10 +19,9 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if let data = data {
                         // 第一卡（中号式）：中号头 + 双栈 + 风险检测八家，同一卡内
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 7) {
                             UnifiedIPHeaderView(data: data, mask: maskIP, source: .medium)
                             ipBadges(data)
-                            Spacer().frame(height: 2)
                             riskContent(data)
                         }
                         .padding(12)
@@ -86,6 +86,7 @@ struct ContentView: View {
             } label: {
                 Image(systemName: "gearshape")
                     .font(.system(size: 20))
+                    .foregroundColor(.white)
                     .frame(width: 36, height: 36)
                     .contentShape(Rectangle())
             }
@@ -93,9 +94,10 @@ struct ContentView: View {
                 Task { await refresh() }
             } label: {
                 Group {
-                    if loading { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+                    if loading { ProgressView().tint(.white) } else { Image(systemName: "arrow.clockwise") }
                 }
                 .font(.system(size: 20))
+                .foregroundColor(.white)
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
             }
@@ -209,22 +211,33 @@ struct ContentView: View {
                 }
             }
             if subs.isEmpty {
-                Text(hasSubConfigs
-                     ? "订阅已填写，正在获取流量…"
-                     : "还没有填写订阅，点右上角设置填写订阅链接后显示流量。")
-                    .font(.system(size: 13))
-                    .foregroundColor(.white.opacity(0.7))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 8)
+                HStack(spacing: 8) {
+                    if hasSubConfigs || subsLoading { ProgressView().tint(.white) }
+                    Text(hasSubConfigs || subsLoading
+                         ? "订阅已填写，正在获取流量…"
+                         : "还没有填写订阅，点右上角设置填写订阅链接后显示流量。")
+                        .font(.system(size: 13))
+                        .foregroundColor(.white.opacity(0.85))
+                }
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .padding(.vertical, 8)
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10),
-                                    GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    ForEach(Array(subs.enumerated()), id: \.offset) { index, sub in
-                        SubCardView(sub: sub, color: subColor(index))
+                // 不用 LazyVGrid（在滚动区里偶发高度塌陷整片空白），普通两列行排版
+                VStack(spacing: 10) {
+                    ForEach(Array(stride(from: 0, to: subs.count, by: 2)), id: \.self) { row in
+                        HStack(alignment: .top, spacing: 10) {
+                            SubCardView(sub: subs[row], color: subColor(row))
+                            if row + 1 < subs.count {
+                                SubCardView(sub: subs[row + 1], color: subColor(row + 1))
+                            } else {
+                                Color.clear.frame(maxWidth: .infinity, minHeight: 84)
+                            }
+                        }
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
         .padding(12)
         .background(
             LinearGradient(colors: [Color(red: 0.10, green: 0.06, blue: 0.20),
@@ -261,19 +274,55 @@ struct ContentView: View {
         guard !loading else { return }
         loading = true
         subConfigs = Store.loadSubConfigs()
-        let subsTask = Task { await fetchSubs() }
+        // 订阅独立更新，不等整页检测完，免得卡片长时间空白
+        Task { await refreshSubs() }
         let result = await Fetcher.fetchAll(previous: data) { partial in
             data = partial
         }
         data = result
-        subs = await subsTask.value
         WidgetCenter.shared.reloadAllTimelines()
         loading = false
     }
 
     func refreshSubs() async {
         subConfigs = Store.loadSubConfigs()
+        let configs = activeSubConfigs
+        if configs.isEmpty {
+            subs = []
+            subsLoading = false
+            return
+        }
+        // 先放占位卡显示「正在获取」，有缓存先显示缓存，绝不空白
+        if subs.count != configs.count {
+            subs = configs.map { config in
+                if let cached = Store.loadSubInfo(
+                    url: config.url.trimmingCharacters(in: .whitespacesAndNewlines)),
+                   cached.ok {
+                    return cached
+                }
+                var placeholder = SubInfo(name: subDisplayName(config))
+                placeholder.loading = true
+                return placeholder
+            }
+        }
+        subsLoading = true
         subs = await fetchSubs()
+        subsLoading = false
+    }
+
+    var activeSubConfigs: [SubConfig] {
+        let stored = Store.loadSubConfigs()
+        let source = stored.contains {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        } ? stored : subConfigs
+        return source.filter {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
+    func subDisplayName(_ config: SubConfig) -> String {
+        let name = config.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "订阅" : name
     }
 
     func fetchSubs() async -> [SubInfo] {
@@ -286,13 +335,49 @@ struct ContentView: View {
             !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
         if configs.isEmpty { return [] }
-        return await withTaskGroup(of: (Int, SubInfo).self) { group in
-            for (i, config) in configs.enumerated() {
-                group.addTask { (i, await Fetcher.subInfo(config: config)) }
+        // 整体 20 秒上限，超时也给每张卡明确失败原因，不无限转圈/空白
+        return await withTaskGroup(of: [SubInfo]?.self) { group in
+            group.addTask {
+                await withTaskGroup(of: (Int, SubInfo).self) { inner in
+                    for (i, config) in configs.enumerated() {
+                        inner.addTask { (i, await Fetcher.subInfo(config: config)) }
+                    }
+                    var out = [SubInfo?](repeating: nil, count: configs.count)
+                    for await (i, item) in inner { out[i] = item }
+                    return out.enumerated().map { i, item in
+                        item ?? {
+                            var failed = SubInfo(name: self.subDisplayName(configs[i]))
+                            failed.error = "未获取到流量，检查链接后下拉刷新"
+                            return failed
+                        }()
+                    }
+                }
             }
-            var out = [SubInfo?](repeating: nil, count: configs.count)
-            for await (i, item) in group { out[i] = item }
-            return out.compactMap { $0 }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                return nil
+            }
+            for await result in group {
+                if let result = result {
+                    group.cancelAll()
+                    return result
+                }
+                group.cancelAll()
+                return configs.map { config in
+                    if let cached = Store.loadSubInfo(
+                        url: config.url.trimmingCharacters(in: .whitespacesAndNewlines)),
+                       cached.ok {
+                        var stale = cached
+                        stale.stale = true
+                        stale.error = "请求超时（20 秒），换个节点再刷新"
+                        return stale
+                    }
+                    var failed = SubInfo(name: self.subDisplayName(config))
+                    failed.error = "请求超时（20 秒），当前节点到机场不通，换个节点或检查链接再刷新"
+                    return failed
+                }
+            }
+            return []
         }
     }
 }
@@ -305,7 +390,7 @@ struct SubCardView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
                 Circle().fill(color).frame(width: 7, height: 7)
-                Text(sub.name)
+                Text(sub.name.isEmpty ? "订阅" : sub.name)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.white)
                     .lineLimit(1)
@@ -320,7 +405,15 @@ struct SubCardView: View {
                         .foregroundColor(statusColor)
                 }
             }
-            if sub.ok {
+            if sub.loading && !sub.ok {
+                HStack(spacing: 8) {
+                    ProgressView().tint(.white)
+                    Text("正在获取流量…")
+                        .font(.system(size: 12))
+                        .foregroundColor(.white.opacity(0.85))
+                }
+                .padding(.vertical, 16)
+            } else if sub.ok {
                 HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -365,15 +458,15 @@ struct SubCardView: View {
                         .lineLimit(3)
                 }
             } else {
-                Text(sub.error ?? "未获取到流量")
+                Text((sub.error?.isEmpty == false) ? sub.error! : "未获取到流量，检查链接后下拉刷新")
                     .font(.system(size: 12))
                     .foregroundColor(.orange)
-                    .lineLimit(4)
+                    .lineLimit(5)
                     .padding(.vertical, 12)
             }
         }
         .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
         .background(Color.white.opacity(0.08))
         .clipShape(RoundedRectangle(cornerRadius: 14))
     }

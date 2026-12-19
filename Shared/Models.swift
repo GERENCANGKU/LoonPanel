@@ -169,7 +169,30 @@ struct SubInfo: Codable, Identifiable {
     var stale: Bool = false
     var error: String? = nil
     var updatedAt: Date = Date()
+    var loading: Bool = false
     var id: String { name }
+    enum CodingKeys: String, CodingKey {
+        case name, used, total, expire, ok, nodeCount, todayUsed, history
+        case resetDay, stale, error, updatedAt, loading
+    }
+    init(name: String) { self.name = name }
+    // 旧缓存缺字段时用默认值，不要整条解码失败把卡片丢成空白
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "订阅"
+        used = try c.decodeIfPresent(Int64.self, forKey: .used) ?? 0
+        total = try c.decodeIfPresent(Int64.self, forKey: .total) ?? 0
+        expire = try c.decodeIfPresent(Int64.self, forKey: .expire) ?? 0
+        ok = try c.decodeIfPresent(Bool.self, forKey: .ok) ?? false
+        nodeCount = try c.decodeIfPresent(Int.self, forKey: .nodeCount) ?? 0
+        todayUsed = try c.decodeIfPresent(Int64.self, forKey: .todayUsed) ?? -1
+        history = try c.decodeIfPresent([Int64].self, forKey: .history) ?? []
+        resetDay = try c.decodeIfPresent(Int.self, forKey: .resetDay) ?? 0
+        stale = try c.decodeIfPresent(Bool.self, forKey: .stale) ?? false
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+        loading = false
+    }
     var remaining: Int64 { max(0, total - used) }
     var ratio: Double { total > 0 ? min(1, Double(used) / Double(total)) : 0 }
     var remainRatio: Double { total > 0 ? min(1, Double(remaining) / Double(total)) : 0 }

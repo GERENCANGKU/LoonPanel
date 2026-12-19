@@ -27,17 +27,19 @@ struct Provider: TimelineProvider {
 struct MediumView: View {
     var data: PanelData
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 5) {
             MediumHeaderView(data: data, mask: Store.maskIP, compact: true)
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 4) {
                     IPBadge(ip: data.localV4, v6: false, mask: Store.maskIP)
                     IPBadge(ip: data.localV6, v6: true, mask: Store.maskIP)
                 }
+                .frame(maxWidth: .infinity)
                 VStack(spacing: 4) {
                     IPBadge(ip: data.nodeV4, v6: false, mask: Store.maskIP)
                     IPBadge(ip: data.nodeV6, v6: true, mask: Store.maskIP)
                 }
+                .frame(maxWidth: .infinity)
             }
             Text("风险检测")
                 .font(.system(size: 11, weight: .semibold))
@@ -47,9 +49,11 @@ struct MediumView: View {
                 VStack(spacing: 2) {
                     ForEach(Array(risks.prefix(4))) { RiskRow(item: $0) }
                 }
+                .frame(maxWidth: .infinity)
                 VStack(spacing: 2) {
                     ForEach(Array(risks.dropFirst(4))) { RiskRow(item: $0) }
                 }
+                .frame(maxWidth: .infinity)
             }
             Spacer(minLength: 0)
         }
@@ -71,6 +75,7 @@ struct LargeView: View {
                     }
                     ForEach(data.ai) { ServicePill(item: $0) }
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding(8)
                 .background(Color(.secondarySystemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -82,11 +87,9 @@ struct LargeView: View {
                         Text("\(data.streamOk)/\(data.stream.count)")
                             .font(.system(size: 10)).foregroundColor(.secondary)
                     }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 5),
-                                        GridItem(.flexible(), spacing: 5)], spacing: 5) {
-                        ForEach(data.stream) { ServicePill(item: $0) }
-                    }
+                    ServiceGrid(items: data.stream, columns: 2, spacing: 5)
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding(8)
                 .background(Color(.secondarySystemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
