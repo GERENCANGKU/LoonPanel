@@ -245,6 +245,7 @@ struct ContentView: View {
     func refresh() async {
         guard !loading else { return }
         loading = true
+        subConfigs = Store.loadSubConfigs()
         let subsTask = Task { await fetchSubs() }
         let result = await Fetcher.fetchAll(previous: data) { partial in
             data = partial

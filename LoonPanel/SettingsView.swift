@@ -43,7 +43,11 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    Text("链接只保存在本机，不填的订阅不显示。")
+                    Button("保存订阅") {
+                        Store.saveSubConfigs(subConfigs)
+                        dismiss()
+                    }
+                    Text("链接只保存在本机，填完点保存。删除 App 会连链接一起删，覆盖安装不影响。")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
@@ -64,6 +68,13 @@ struct SettingsView: View {
             .navigationTitle("设置")
             .onAppear {
                 currentIcon = UIApplication.shared.alternateIconName
+                // 页面状态为空但本机存了链接时，先把存的读回来再显示
+                let stored = Store.loadSubConfigs()
+                if stored.contains(where: {
+                    !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                }) {
+                    subConfigs = stored
+                }
                 while subConfigs.count < 4 { subConfigs.append(SubConfig()) }
             }
             .onDisappear { Store.saveSubConfigs(subConfigs) }

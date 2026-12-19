@@ -40,10 +40,15 @@ enum Store {
         }) {
             return merged
         }
+        // JSON 读不到时用纯文本备份键兜底（保存时同步写 subURL1...4 / subName1...4）
         var migrated: [SubConfig] = []
-        for i in 1...2 {
-            if let url = UserDefaults.standard.string(forKey: "subURL\(i)"), !url.isEmpty {
-                migrated.append(SubConfig(name: "订阅 \(i)", url: url))
+        for i in 1...4 {
+            let url = UserDefaults.standard.string(forKey: "subURL\(i)")
+                ?? defaults.string(forKey: "subURL\(i)") ?? ""
+            if !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let name = UserDefaults.standard.string(forKey: "subName\(i)") ?? ""
+                while migrated.count < i - 1 { migrated.append(SubConfig()) }
+                migrated.append(SubConfig(name: name.isEmpty ? "订阅 \(i)" : name, url: url))
             }
         }
         return migrated.isEmpty ? merged : migrated
@@ -62,9 +67,17 @@ enum Store {
         if let raw = try? JSONEncoder().encode(list) {
             defaults.set(raw, forKey: "subConfigs")
             UserDefaults.standard.set(raw, forKey: "subConfigs")
-            defaults.synchronize()
-            UserDefaults.standard.synchronize()
         }
+        // 纯文本备份键，JSON 出问题时还能恢复链接
+        for i in 0..<4 {
+            let cfg = i < list.count ? list[i] : SubConfig()
+            for store in [defaults, UserDefaults.standard] {
+                store.set(cfg.url, forKey: "subURL\(i + 1)")
+                store.set(cfg.name, forKey: "subName\(i + 1)")
+            }
+        }
+        defaults.synchronize()
+        UserDefaults.standard.synchronize()
     }
     static func subKey(_ url: String) -> String {
         var hash: UInt64 = 5381

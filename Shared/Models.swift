@@ -142,6 +142,18 @@ struct SubConfig: Codable, Identifiable {
     var resetDay: String = ""
     var totalGB: String = ""
     var id: String { url + name }
+    enum CodingKeys: String, CodingKey { case name, url, resetDay, totalGB }
+    init(name: String = "", url: String = "", resetDay: String = "", totalGB: String = "") {
+        self.name = name; self.url = url; self.resetDay = resetDay; self.totalGB = totalGB
+    }
+    // 旧版本存的数据可能缺字段，缺了用空值，不要整表解码失败把链接丢掉
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        url = try c.decodeIfPresent(String.self, forKey: .url) ?? ""
+        resetDay = try c.decodeIfPresent(String.self, forKey: .resetDay) ?? ""
+        totalGB = try c.decodeIfPresent(String.self, forKey: .totalGB) ?? ""
+    }
 }
 
 struct SubInfo: Codable, Identifiable {
