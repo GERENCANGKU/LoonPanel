@@ -4,14 +4,16 @@ struct Pill: View {
     var text: String
     var color: Color
     var fontSize: CGFloat = 11
+    var width: CGFloat? = nil
     var body: some View {
         Text(text)
             .font(.system(size: fontSize, weight: .semibold))
             .foregroundColor(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(0.65)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
+            .frame(width: width)
             .background(color)
             .clipShape(Capsule())
     }
@@ -29,9 +31,9 @@ struct RiskRow: View {
             Text(item.name)
                 .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Spacer()
-            Pill(text: item.text, color: item.color, fontSize: 10)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Pill(text: item.text, color: item.color, fontSize: 10, width: 74)
         }
     }
 }
@@ -39,39 +41,34 @@ struct RiskRow: View {
 struct ServicePill: View {
     var item: ServiceItem
     var body: some View {
-        ZStack {
+        HStack(spacing: 5) {
+            if let brand = BrandIcons.image(for: iconKey) {
+                Image(uiImage: brand)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 18, height: 18)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.white.opacity(0.18))
+                        .frame(width: 18, height: 18)
+                    Image(systemName: iconName)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.white)
+                }
+            }
             Text(item.name)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
-                .minimumScaleFactor(0.65)
-                .padding(.leading, 18)
-                .padding(.trailing, 4)
-            HStack {
-                if let brand = BrandIcons.image(for: iconKey) {
-                    Image(uiImage: brand)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 16, height: 16)
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
-                } else {
-                    ZStack {
-                        Circle()
-                            .fill(Color.white.opacity(0.28))
-                            .frame(width: 16, height: 16)
-                        Image(systemName: iconName)
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundColor(.white)
-                    }
-                }
-                Spacer()
-            }
-            .padding(.leading, 4)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+                .frame(height: 24)
+                .background(item.color)
+                .clipShape(Capsule())
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 24)
-        .background(item.color)
-        .clipShape(Capsule())
     }
     var iconKey: String {
         switch item.name {
@@ -278,5 +275,132 @@ struct HeaderView: View {
         s = s.trimmingCharacters(in: CharacterSet(charactersIn: " ,."))
         if s.count > limit { s = String(s.prefix(limit)) + "…" }
         return s
+    }
+}
+
+
+extension PanelData {
+    var mediumHeadOrFallback: IPHead {
+        if let h = mediumHead { return h }
+        var h = IPHead()
+        h.ip = ip; h.countryCode = countryCode; h.city = city
+        h.asn = asn; h.org = org; h.typeLabel = typeLabel; h.nativeLabel = nativeLabel
+        return h
+    }
+    var largeHeadOrFallback: IPHead {
+        if let h = largeHead { return h }
+        var h = IPHead()
+        h.ip = ip; h.countryCode = countryCode; h.city = city
+        h.asn = asn; h.org = org; h.typeLabel = typeLabel; h.nativeLabel = nativeLabel
+        h.score = score; h.grade = grade; h.humanPct = humanPct; h.riskLine = riskLine
+        return h
+    }
+}
+
+struct MediumHeaderView: View {
+    var data: PanelData
+    var mask: Bool
+    var compact: Bool = false
+    var body: some View {
+        let head = data.mediumHeadOrFallback
+        let worst = data.risks.filter { $0.level < 4 }.max { $0.level < $1.level }
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("\(head.flag) \(head.place)")
+                    .font(.system(size: compact ? 14 : 16, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer()
+                Text("更新 \(data.updateText)")
+                    .font(.system(size: 10))
+                    .foregroundColor(.secondary)
+            }
+            HStack(alignment: .center, spacing: 8) {
+                Text(maskedIP(head.ip, mask: mask))
+                    .font(.system(size: compact ? 17 : 22, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(subtitle(head))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                Spacer(minLength: 4)
+                if let worst = worst {
+                    Pill(text: worst.text, color: worst.color, fontSize: 11)
+                } else if !head.typeLabel.isEmpty {
+                    Pill(text: head.typeLabel,
+                         color: head.typeLabel == "家宽"
+                             ? Color(red: 0.20, green: 0.78, blue: 0.35)
+                             : Color(red: 1.0, green: 0.58, blue: 0.0),
+                         fontSize: 11)
+                }
+            }
+        }
+    }
+    func subtitle(_ head: IPHead) -> String {
+        var parts: [String] = []
+        if !head.asn.isEmpty { parts.append(head.asn) }
+        let orgName = HeaderView.cleanOrg(head.org, limit: compact ? 12 : 18)
+        if !orgName.isEmpty { parts.append(orgName) }
+        if !head.typeLabel.isEmpty { parts.append(head.typeLabel) }
+        if !head.nativeLabel.isEmpty { parts.append(head.nativeLabel) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+struct LargeHeaderView: View {
+    var data: PanelData
+    var mask: Bool
+    var compact: Bool = false
+    var body: some View {
+        let head = data.largeHeadOrFallback
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("\(head.flag) \(head.place)")
+                    .font(.system(size: compact ? 14 : 16, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer()
+                Text("更新 \(data.updateText)")
+                    .font(.system(size: 10))
+                    .foregroundColor(.secondary)
+            }
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(maskedIP(head.ip, mask: mask))
+                        .font(.system(size: compact ? 17 : 22, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if !subtitle(head).isEmpty {
+                        Text(subtitle(head))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.55)
+                    }
+                    if !head.riskLine.isEmpty {
+                        Text(head.riskLine)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(Color(red: 1.0, green: 0.58, blue: 0.0))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let score = head.score {
+                    ScoreBarView(score: score, grade: head.grade)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        }
+    }
+    func subtitle(_ head: IPHead) -> String {
+        var parts: [String] = []
+        if !head.asn.isEmpty { parts.append(head.asn) }
+        if !head.nativeLabel.isEmpty { parts.append(head.nativeLabel) }
+        if !head.typeLabel.isEmpty { parts.append(head.typeLabel) }
+        if let h = head.humanPct { parts.append(String(format: "人类 %.1f%%", h)) }
+        return parts.joined(separator: " · ")
     }
 }

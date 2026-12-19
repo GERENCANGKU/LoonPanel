@@ -20,32 +20,50 @@ enum Store {
     }
 
     static func loadSubConfigs() -> [SubConfig] {
-        // App Group 与本机各存一份，签名后分组不可用时链接也不丢
-        var candidates: [[SubConfig]] = []
+        // App Group 与本机各存一份，逐项合并取非空字段，任一处被清空也不丢链接
+        var merged: [SubConfig] = []
         for store in [defaults, UserDefaults.standard] {
-            if let raw = store.data(forKey: "subConfigs"),
-               let list = try? JSONDecoder().decode([SubConfig].self, from: raw), !list.isEmpty {
-                candidates.append(list)
+            guard let raw = store.data(forKey: "subConfigs"),
+                  let list = try? JSONDecoder().decode([SubConfig].self, from: raw) else { continue }
+            for (i, cfg) in list.enumerated() {
+                while merged.count <= i { merged.append(SubConfig()) }
+                if merged[i].name.isEmpty { merged[i].name = cfg.name }
+                if merged[i].url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    merged[i].url = cfg.url
+                }
+                if merged[i].resetDay.isEmpty { merged[i].resetDay = cfg.resetDay }
+                if merged[i].totalGB.isEmpty { merged[i].totalGB = cfg.totalGB }
             }
         }
-        if let withURL = candidates.first(where: {
-            $0.contains { !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if merged.contains(where: {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }) {
-            return withURL
+            return merged
         }
-        if let first = candidates.first { return first }
         var migrated: [SubConfig] = []
         for i in 1...2 {
             if let url = UserDefaults.standard.string(forKey: "subURL\(i)"), !url.isEmpty {
                 migrated.append(SubConfig(name: "订阅 \(i)", url: url))
             }
         }
-        return migrated
+        return migrated.isEmpty ? merged : migrated
     }
     static func saveSubConfigs(_ list: [SubConfig]) {
+        // 全空列表不覆盖已保存的链接，防止页面状态未同步时误清
+        let hasURL = list.contains {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        if !hasURL {
+            let existing = loadSubConfigs()
+            if existing.contains(where: {
+                !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }) { return }
+        }
         if let raw = try? JSONEncoder().encode(list) {
             defaults.set(raw, forKey: "subConfigs")
             UserDefaults.standard.set(raw, forKey: "subConfigs")
+            defaults.synchronize()
+            UserDefaults.standard.synchronize()
         }
     }
     static func subKey(_ url: String) -> String {

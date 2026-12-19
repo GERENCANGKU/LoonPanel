@@ -40,7 +40,35 @@ struct ServiceItem: Codable, Identifiable {
     }
 }
 
+struct IPHead: Codable {
+    var ip: String = "—"
+    var countryCode: String = ""
+    var city: String = ""
+    var asn: String = ""
+    var org: String = ""
+    var typeLabel: String = ""
+    var nativeLabel: String = ""
+    var score: Int? = nil
+    var grade: String = ""
+    var humanPct: Double? = nil
+    var riskLine: String = ""
+    var place: String {
+        let name = CountryName.of(countryCode)
+        return city.isEmpty ? name : "\(name) · \(city)"
+    }
+    var flag: String {
+        guard countryCode.count == 2 else { return "" }
+        var s = ""
+        for c in countryCode.uppercased().unicodeScalars {
+            if let scalar = UnicodeScalar(0x1F1E6 + c.value - 65) { s.unicodeScalars.append(scalar) }
+        }
+        return s
+    }
+}
+
 struct PanelData: Codable {
+    var mediumHead: IPHead? = nil
+    var largeHead: IPHead? = nil
     var ip: String = "—"
     var countryCode: String = ""
     var city: String = ""

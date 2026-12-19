@@ -125,6 +125,8 @@ enum Fetcher {
 
     static func applyHeader(_ current: PanelData, _ head: PanelData) -> PanelData {
         var out = current
+        if let m = head.mediumHead, m.ip != "—" { out.mediumHead = m }
+        if let l = head.largeHead, l.ip != "—" { out.largeHead = l }
         if head.ip != "—" {
             let sameIP = head.ip == current.ip
             out.ip = head.ip
@@ -187,46 +189,45 @@ enum Fetcher {
         let backup = await backupTask
 
         var fraud: Int? = nil
-        if let m = main, let ip = m["ip"] as? String {
-            data.ip = ip
-            data.countryCode = m["countryCode"] as? String ?? ""
-            data.city = m["city"] as? String ?? ""
-            if let asn = num(m["asn"]) { data.asn = "AS\(Int(asn))" }
-            data.org = ((m["asOrganization"] as? String) ?? (m["isp"] as? String) ?? "")
+        // 中号头：只用这一套数据
+        if let m = main, let ip = m["ip"] as? String, !ip.isEmpty {
+            var head = IPHead()
+            head.ip = ip
+            head.countryCode = m["countryCode"] as? String ?? ""
+            head.city = m["city"] as? String ?? ""
+            if let asn = num(m["asn"]) { head.asn = "AS\(Int(asn))" }
+            head.org = ((m["asOrganization"] as? String) ?? (m["isp"] as? String) ?? "")
                 .components(separatedBy: " - ").first ?? ""
             if let res = m["isResidential"] as? Bool {
-                data.typeLabel = res ? "家宽" : "机房/云"
-                data.nativeLabel = res ? "原生" : "广播"
+                head.typeLabel = res ? "家宽" : "机房"
+                head.nativeLabel = res ? "原生" : "广播"
             }
             if let f = num(m["fraudScore"]) { fraud = Int(f.rounded()) }
-            if ip.contains(":") { data.nodeV6 = ip } else { data.nodeV4 = ip }
+            data.mediumHead = head
         }
-        if let r = report {
-            if data.ip == "—", let ip = r["ip"] as? String {
-                data.ip = ip
-                if ip.contains(":") { data.nodeV6 = ip } else { data.nodeV4 = ip }
-            }
+        // 大号头：只用这一套数据
+        if let r = report, let ip = r["ip"] as? String, !ip.isEmpty {
+            var head = IPHead()
+            head.ip = ip
             if let loc = r["location"] as? [String: Any] {
-                if data.countryCode.isEmpty { data.countryCode = loc["country"] as? String ?? "" }
-                if data.city.isEmpty { data.city = loc["city"] as? String ?? "" }
+                head.countryCode = loc["country"] as? String ?? ""
+                head.city = loc["city"] as? String ?? ""
             }
-            if data.asn.isEmpty, let asn = num(r["asn"]) { data.asn = "AS\(Int(asn))" }
-            if data.org.isEmpty {
-                data.org = ((r["org"] as? String) ?? "").components(separatedBy: " - ").first ?? ""
-            }
+            if let asn = num(r["asn"]) { head.asn = "AS\(Int(asn))" }
+            head.org = ((r["org"] as? String) ?? "").components(separatedBy: " - ").first ?? ""
             if let health = r["health"] as? [String: Any], let s = num(health["score"]) {
-                data.score = Int(s.rounded())
-                data.grade = health["grade"] as? String ?? ""
+                head.score = Int(s.rounded())
+                head.grade = health["grade"] as? String ?? ""
             }
-            if let type = r["type"] as? [String: Any], let v = type["verdict"] as? String, data.typeLabel.isEmpty {
-                data.typeLabel = ["hosting": "机房/云", "residential": "家宽", "mobile": "移动",
+            if let type = r["type"] as? [String: Any], let v = type["verdict"] as? String {
+                head.typeLabel = ["hosting": "机房/云", "residential": "家宽", "mobile": "移动",
                                   "corporate": "企业"][v] ?? "未知类型"
             }
-            if let nat = r["native"] as? [String: Any], let v = nat["verdict"] as? String, data.nativeLabel.isEmpty {
-                data.nativeLabel = ["native": "原生", "broadcast": "广播"][v] ?? "未知"
+            if let nat = r["native"] as? [String: Any], let v = nat["verdict"] as? String {
+                head.nativeLabel = ["native": "原生", "broadcast": "广播"][v] ?? "未知"
             }
             if let net = r["network"] as? [String: Any], let h = num(net["humanPct"]) {
-                data.humanPct = h
+                head.humanPct = h
             }
             if let cats = r["categories"] as? [[String: Any]] {
                 func hits(_ k: String) -> Int? {
@@ -236,17 +237,34 @@ enum Fetcher {
                     return nil
                 }
                 if let a = hits("anon"), let b = hits("bl"), let n = hits("net") {
-                    data.riskLine = "风险：匿名 \(a) · 黑名单 \(b) · 网络 \(n)"
+                    head.riskLine = "风险：匿名 \(a) · 黑名单 \(b) · 网络 \(n)"
                 }
             }
+            data.largeHead = head
+        }
+        // 顶层字段供小组件与风险检测用：优先大号，缺了用中号，不拼字段
+        if let l = data.largeHead {
+            data.ip = l.ip; data.countryCode = l.countryCode; data.city = l.city
+            data.asn = l.asn; data.org = l.org
+            data.typeLabel = l.typeLabel; data.nativeLabel = l.nativeLabel
+            data.score = l.score; data.grade = l.grade
+            data.humanPct = l.humanPct; data.riskLine = l.riskLine
+        } else if let m = data.mediumHead {
+            data.ip = m.ip; data.countryCode = m.countryCode; data.city = m.city
+            data.asn = m.asn; data.org = m.org
+            data.typeLabel = m.typeLabel; data.nativeLabel = m.nativeLabel
+        }
+        if data.ip != "—" {
+            if data.ip.contains(":") { data.nodeV6 = data.ip } else { data.nodeV4 = data.ip }
         }
         if data.ip == "—" {
             if let ip = exit?["ip"] {
                 data.ip = ip
-                if ip.contains(":") { data.nodeV6 = ip } else { data.nodeV4 = ip }
             } else if let ip = fallback {
                 data.ip = ip
-                if ip.contains(":") { data.nodeV6 = ip } else { data.nodeV4 = ip }
+            }
+            if data.ip != "—" {
+                if data.ip.contains(":") { data.nodeV6 = data.ip } else { data.nodeV4 = data.ip }
             }
             if data.countryCode.isEmpty, let loc = exit?["loc"] { data.countryCode = loc }
         }

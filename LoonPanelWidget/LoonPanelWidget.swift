@@ -28,7 +28,7 @@ struct MediumView: View {
     var data: PanelData
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HeaderView(data: data, mask: Store.maskIP, compact: true)
+            MediumHeaderView(data: data, mask: Store.maskIP, compact: true)
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 4) {
                     IPBadge(ip: data.localV4, v6: false, mask: Store.maskIP)
@@ -60,7 +60,7 @@ struct LargeView: View {
     var data: PanelData
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HeaderView(data: data, mask: Store.maskIP, compact: true, showScoreBar: true)
+            LargeHeaderView(data: data, mask: Store.maskIP, compact: true)
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {

@@ -15,11 +15,17 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let data = data {
-                        HeaderView(data: data, mask: maskIP, showScoreBar: true)
+                        VStack(alignment: .leading, spacing: 8) {
+                            MediumHeaderView(data: data, mask: maskIP)
+                            ipBadges(data)
+                        }
+                        .padding(10)
+                        .background(Color(.secondarySystemBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        LargeHeaderView(data: data, mask: maskIP)
                             .padding(10)
                             .background(Color(.secondarySystemBackground))
                             .clipShape(RoundedRectangle(cornerRadius: 12))
-                        ipSection(data)
                         riskSection(data)
                         serviceSection(title: "AI 检测", count: "\(data.aiOk)/\(data.ai.count) 可用",
                                        items: data.ai, columns: 3)
@@ -63,24 +69,17 @@ struct ContentView: View {
         }
     }
 
-    func ipSection(_ data: PanelData) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("双栈")
-                .font(.system(size: 13, weight: .semibold))
-            HStack(alignment: .top, spacing: 12) {
-                VStack(spacing: 5) {
-                    IPBadge(ip: data.localV4, v6: false, mask: maskIP)
-                    IPBadge(ip: data.localV6, v6: true, mask: maskIP)
-                }
-                VStack(spacing: 5) {
-                    IPBadge(ip: data.nodeV4, v6: false, mask: maskIP)
-                    IPBadge(ip: data.nodeV6, v6: true, mask: maskIP)
-                }
+    func ipBadges(_ data: PanelData) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 5) {
+                IPBadge(ip: data.localV4, v6: false, mask: maskIP)
+                IPBadge(ip: data.localV6, v6: true, mask: maskIP)
+            }
+            VStack(spacing: 5) {
+                IPBadge(ip: data.nodeV4, v6: false, mask: maskIP)
+                IPBadge(ip: data.nodeV6, v6: true, mask: maskIP)
             }
         }
-        .padding(10)
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     func riskSection(_ data: PanelData) -> some View {
@@ -143,7 +142,9 @@ struct ContentView: View {
                 }
             }
             if subs.isEmpty {
-                Text("还没有填写订阅，点右上角设置填写订阅链接后显示流量。")
+                Text(hasSubConfigs
+                     ? "订阅已填写，正在获取流量…"
+                     : "还没有填写订阅，点右上角设置填写订阅链接后显示流量。")
                     .font(.system(size: 13))
                     .foregroundColor(.white.opacity(0.7))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -167,6 +168,14 @@ struct ContentView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
+    var hasSubConfigs: Bool {
+        let stored = Store.loadSubConfigs()
+        let source = stored.isEmpty ? subConfigs : stored
+        return source.contains {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
     func subColor(_ index: Int) -> Color {
         let palette = [Color(red: 0.75, green: 0.35, blue: 0.95),
                        Color(red: 0.04, green: 0.52, blue: 1.0),
@@ -184,12 +193,12 @@ struct ContentView: View {
     func refresh() async {
         guard !loading else { return }
         loading = true
-        async let subsTask = fetchSubs()
+        let subsTask = Task { await fetchSubs() }
         let result = await Fetcher.fetchAll(previous: data) { partial in
             data = partial
         }
         data = result
-        subs = await subsTask
+        subs = await subsTask.value
         WidgetCenter.shared.reloadAllTimelines()
         loading = false
     }
