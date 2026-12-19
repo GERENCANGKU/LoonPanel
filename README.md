@@ -7,9 +7,11 @@ Personal archive repository for personal use only. Others must not use it!!
 
 ## 插件
 
-订阅链接：https://raw.githubusercontent.com/gerencangku/LoonPanel/main/LoonPanel.lpx
+数据源一订阅链接：https://raw.githubusercontent.com/gerencangku/LoonPanel/main/LoonPanel.lpx
 
-导入 Loon 后，在插件的策略选择里选要测的策略组。插件规则会覆盖同域名的其他分流。
+数据源二订阅链接：https://raw.githubusercontent.com/gerencangku/LoonPanel/main/LoonPanel2.lpx
+
+两个插件都导入 Loon，各自在插件的策略选择里选要测的策略组，可选不同组。风险、AI、流媒体检测跟数据源一走。插件规则会覆盖同域名的其他分流。
 
 ## App
 

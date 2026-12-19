@@ -1,11 +1,10 @@
 #!name = LoonPanel（个人仓库）
-#!desc = 配合 LoonPanel App 使用：App 的检测流量按所选策略组转发，App 内显示该节点的出口与可用情况。在插件的策略选择里选要测的策略组。注意：以下域名的流量都会走所选策略组，会覆盖同域名的其他分流。
+#!desc = 数据源一：配合 LoonPanel App 使用，中号 IP 头与风险、AI、流媒体检测流量按所选策略组转发。在插件的策略选择里选要测的策略组；数据源二另装 LoonPanel2 插件，可选不同策略组。注意：以下域名的流量都会走所选策略组，会覆盖同域名的其他分流。
 #!author = gerencangku
 #!tag = 工具
 
 [Rule]
 DOMAIN,my.ippure.com,PROXY
-DOMAIN,ipx.al,PROXY
 DOMAIN,api.ipapi.is,PROXY
 DOMAIN-SUFFIX,proxycheck.io,PROXY
 DOMAIN-SUFFIX,hproxy.com,PROXY
