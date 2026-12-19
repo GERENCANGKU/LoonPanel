@@ -32,14 +32,7 @@ struct ContentView: View {
                         .padding(12)
                         .background(Color(.secondarySystemBackground))
                         .clipShape(RoundedRectangle(cornerRadius: 18))
-                        .contextMenu {
-                            Button {
-                                haptic()
-                                Task { await refreshMedium() }
-                            } label: {
-                                Label("刷新", systemImage: "arrow.clockwise")
-                            }
-                        }
+                        .longPressRefresh { Task { await refreshMedium() } }
                         // 第二卡（大号式）：大号头（评分条 + 风险行）+ 左 AI 单列、右流媒体双列
                         VStack(alignment: .leading, spacing: 8) {
                             LargeHeaderView(data: data, mask: maskIP)
@@ -48,14 +41,7 @@ struct ContentView: View {
                         .padding(14)
                         .background(Color(.secondarySystemBackground))
                         .clipShape(RoundedRectangle(cornerRadius: 18))
-                        .contextMenu {
-                            Button {
-                                haptic()
-                                Task { await refreshLarge() }
-                            } label: {
-                                Label("刷新", systemImage: "arrow.clockwise")
-                            }
-                        }
+                        .longPressRefresh { Task { await refreshLarge() } }
                     } else {
                         Text(loading ? "检测中…" : "暂无数据，下拉刷新")
                             .foregroundColor(.secondary)
@@ -65,7 +51,7 @@ struct ContentView: View {
                     subSection
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, 24)
                 .padding(.bottom, 16)
                 }
                 .refreshable { await refresh() }
@@ -280,14 +266,7 @@ struct ContentView: View {
                            startPoint: .topLeading, endPoint: .bottomTrailing)
         )
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .contextMenu {
-            Button {
-                haptic()
-                Task { await refreshSubs() }
-            } label: {
-                Label("刷新", systemImage: "arrow.clockwise")
-            }
-        }
+        .longPressRefresh { Task { await refreshSubs() } }
     }
 
     var subFourLayout: some View {
@@ -533,7 +512,7 @@ struct SubCardView: View {
             HStack(spacing: 5) {
                 Circle().fill(color).frame(width: 7, height: 7)
                 Text(sub.name.isEmpty ? "订阅" : sub.name)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: compact ? 12 : 13, weight: .semibold))
                     .foregroundColor(.white)
                     .lineLimit(1)
                 Spacer()
@@ -547,6 +526,7 @@ struct SubCardView: View {
                         .foregroundColor(statusColor)
                 }
             }
+            .frame(height: compact ? 16 : nil)
             if sub.loading && !sub.ok {
                 HStack(spacing: 8) {
                     ProgressView().tint(.white)
@@ -558,7 +538,7 @@ struct SubCardView: View {
             } else if sub.ok && compact {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(remainingNumber)
-                        .font(.system(size: 24, weight: .bold))
+                        .font(.system(size: 20, weight: .bold))
                         .foregroundColor(.white)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text(remainingUnit)
@@ -566,9 +546,11 @@ struct SubCardView: View {
                         .foregroundColor(.white.opacity(0.75))
                     Spacer()
                     Text(sub.total > 0 ? "\(Int((sub.remainRatio * 100).rounded()))%" : "")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundColor(color)
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 }
+                .frame(height: 24)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.white.opacity(0.12))
@@ -577,21 +559,25 @@ struct SubCardView: View {
                     }
                 }
                 .frame(height: 5)
-                HStack(alignment: .bottom, spacing: 6) {
+                HStack(alignment: .bottom, spacing: 4) {
                     bars
                     Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
-                        .font(.system(size: 11))
+                        .font(.system(size: 10))
                         .foregroundColor(.white.opacity(0.85))
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .layoutPriority(1)
                 }
+                .frame(height: 16, alignment: .bottom)
                 Text(forecastText)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(forecastColor)
                     .lineLimit(1).minimumScaleFactor(0.65)
+                    .frame(height: 14, alignment: .leading)
                 Text(expireShort)
                     .font(.system(size: 11))
                     .foregroundColor(.white.opacity(0.6))
                     .lineLimit(1)
+                    .frame(height: 14, alignment: .leading)
                 if sub.stale, let error = sub.error, !error.isEmpty {
                     Text("刷新失败（缓存）")
                         .font(.system(size: 10)).foregroundColor(.orange)
@@ -648,8 +634,8 @@ struct SubCardView: View {
                     .padding(.vertical, 12)
             }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: compact ? 148 : 84, alignment: .topLeading)
+        .padding(compact ? 8 : 10)
+        .frame(maxWidth: .infinity, minHeight: compact ? 118 : 84, alignment: .topLeading)
         .background(Color.white.opacity(0.08))
         .clipShape(RoundedRectangle(cornerRadius: 14))
     }
@@ -672,15 +658,15 @@ struct SubCardView: View {
     var bars: some View {
         let values = sub.history.count == 7 ? sub.history : [Int64](repeating: -1, count: 7)
         let maxValue = max(1, values.max() ?? 1)
-        return HStack(alignment: .bottom, spacing: 3) {
+        return HStack(alignment: .bottom, spacing: compact ? 2 : 3) {
             ForEach(Array(values.enumerated()), id: \.offset) { index, value in
                 RoundedRectangle(cornerRadius: 2)
                     .fill(color.opacity(value < 0 ? 0.15 : (index == 6 ? 1 : 0.55)))
-                    .frame(width: 7,
-                           height: value <= 0 ? 3 : max(4, 18 * CGFloat(value) / CGFloat(maxValue)))
+                    .frame(width: compact ? 5 : 7,
+                           height: value <= 0 ? 3 : max(4, 14 * CGFloat(value) / CGFloat(maxValue)))
             }
         }
-        .frame(height: 18, alignment: .bottom)
+        .frame(width: compact ? 47 : 67, height: 14, alignment: .bottomLeading)
     }
 
     var remainingNumber: String {
@@ -781,5 +767,54 @@ struct SubCardView: View {
 
     var statusColor: Color {
         statusText == "已到期" || statusText == "失败" ? .red : .orange
+    }
+}
+
+
+// 长按卡片固定往上弹出刷新按钮（三个卡片一致，不用系统 contextMenu 上下乱弹）
+struct LongPressRefreshModifier: ViewModifier {
+    let action: () -> Void
+    @State private var show = false
+    @State private var hideTask: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if show {
+                    Button {
+                        hideTask?.cancel()
+                        withAnimation(.easeOut(duration: 0.15)) { show = false }
+                        action()
+                    } label: {
+                        Label("刷新", systemImage: "arrow.clockwise")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 22)
+                            .frame(height: 36)
+                            .background(Color(.darkGray))
+                            .clipShape(Capsule())
+                            .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
+                    }
+                    .offset(y: -22)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .zIndex(show ? 10 : 0)
+            .onLongPressGesture(minimumDuration: 0.45, maximumDistance: 20) {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                withAnimation(.easeOut(duration: 0.18)) { show = true }
+                hideTask?.cancel()
+                hideTask = Task {
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.easeOut(duration: 0.15)) { show = false }
+                }
+            }
+    }
+}
+
+extension View {
+    func longPressRefresh(action: @escaping () -> Void) -> some View {
+        modifier(LongPressRefreshModifier(action: action))
     }
 }

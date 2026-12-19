@@ -51,6 +51,7 @@ struct ServicePill: View {
     var body: some View {
         HStack(spacing: 5) {
             if let brand = BrandIcons.image(for: iconKey) {
+                // 18×18 框内等比缩放，保持原始比例不拉伸、不裁切
                 Image(uiImage: brand)
                     .resizable()
                     .scaledToFit()

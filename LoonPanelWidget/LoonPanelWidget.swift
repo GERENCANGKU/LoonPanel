@@ -27,30 +27,27 @@ struct Provider: TimelineProvider {
 struct MediumView: View {
     var data: PanelData
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 3) {
             MediumHeaderView(data: data, mask: Store.maskIP, compact: true)
             HStack(alignment: .top, spacing: 12) {
-                VStack(spacing: 4) {
+                VStack(spacing: 2) {
                     IPBadge(ip: data.localV4, v6: false, mask: Store.maskIP)
                     IPBadge(ip: data.localV6, v6: true, mask: Store.maskIP)
                 }
                 .frame(maxWidth: .infinity)
-                VStack(spacing: 4) {
+                VStack(spacing: 2) {
                     IPBadge(ip: data.nodeV4, v6: false, mask: Store.maskIP)
                     IPBadge(ip: data.nodeV6, v6: true, mask: Store.maskIP)
                 }
                 .frame(maxWidth: .infinity)
             }
-            Text("风险检测")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(.secondary)
             HStack(alignment: .top, spacing: 14) {
                 let risks = data.risks.isEmpty ? RiskItem.placeholders : data.risks
-                VStack(spacing: 2) {
+                VStack(spacing: 1) {
                     ForEach(Array(risks.prefix(4))) { RiskRow(item: $0) }
                 }
                 .frame(maxWidth: .infinity)
-                VStack(spacing: 2) {
+                VStack(spacing: 1) {
                     ForEach(Array(risks.dropFirst(4))) { RiskRow(item: $0) }
                 }
                 .frame(maxWidth: .infinity)
@@ -116,7 +113,7 @@ struct LoonPanelWidgetView: View {
                     .foregroundColor(.secondary)
             }
         }
-        .padding(12)
+        .padding(family == .systemLarge ? 12 : 8)
         .containerBackground(.background, for: .widget)
     }
 }
