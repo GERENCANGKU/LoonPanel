@@ -108,15 +108,30 @@ func maskedIP(_ ip: String?, mask: Bool) -> String {
     return p.count == 4 ? "\(p[0]).***.***.\(p[3])" : ip
 }
 
+struct SubConfig: Codable, Identifiable {
+    var name: String = ""
+    var url: String = ""
+    var resetDay: String = ""
+    var totalGB: String = ""
+    var id: String { url + name }
+}
+
 struct SubInfo: Codable, Identifiable {
     var name: String
     var used: Int64 = 0
     var total: Int64 = 0
     var expire: Int64 = 0
     var ok: Bool = false
+    var nodeCount: Int = 0
+    var todayUsed: Int64 = -1
+    var history: [Int64] = []
+    var resetDay: Int = 0
+    var stale: Bool = false
+    var updatedAt: Date = Date()
     var id: String { name }
     var remaining: Int64 { max(0, total - used) }
     var ratio: Double { total > 0 ? min(1, Double(used) / Double(total)) : 0 }
+    var remainRatio: Double { total > 0 ? min(1, Double(remaining) / Double(total)) : 0 }
 }
 
 func formatBytes(_ v: Int64) -> String {

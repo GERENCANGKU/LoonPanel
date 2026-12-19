@@ -3,7 +3,17 @@ import Foundation
 enum Fetcher {
     static let ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
-    static func request(_ url: String, timeout: TimeInterval = 12, method: String = "GET",
+    static let session: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 8
+        cfg.timeoutIntervalForResource = 10
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+        cfg.httpMaximumConnectionsPerHost = 8
+        cfg.waitsForConnectivity = false
+        return URLSession(configuration: cfg)
+    }()
+
+    static func request(_ url: String, timeout: TimeInterval = 7, method: String = "GET",
                         headers: [String: String] = [:], body: Data? = nil) async -> (Data, Int)? {
         guard let u = URL(string: url) else { return nil }
         var req = URLRequest(url: u, timeoutInterval: timeout)
@@ -13,21 +23,18 @@ enum Fetcher {
         req.cachePolicy = .reloadIgnoringLocalCacheData
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         req.httpBody = body
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = timeout
-        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         do {
-            let (data, resp) = try await URLSession(configuration: cfg).data(for: req)
+            let (data, resp) = try await session.data(for: req)
             return (data, (resp as? HTTPURLResponse)?.statusCode ?? 0)
         } catch { return nil }
     }
 
-    static func json(_ url: String, timeout: TimeInterval = 12) async -> [String: Any]? {
+    static func json(_ url: String, timeout: TimeInterval = 7) async -> [String: Any]? {
         guard let (data, code) = await request(url, timeout: timeout), code >= 200, code < 400 else { return nil }
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
-    static func text(_ url: String, timeout: TimeInterval = 12) async -> (String, Int)? {
+    static func text(_ url: String, timeout: TimeInterval = 7) async -> (String, Int)? {
         guard let (data, code) = await request(url, timeout: timeout) else { return nil }
         return (String(data: data, encoding: .utf8) ?? "", code)
     }
@@ -48,19 +55,125 @@ enum Fetcher {
     }
 
     static func trace(_ url: String) async -> [String: String]? {
-        guard let (t, code) = await text(url, timeout: 10), code >= 200, code < 400 else { return nil }
+        guard let (t, code) = await text(url, timeout: 6), code >= 200, code < 400 else { return nil }
         return parseTrace(t)
     }
 
     // MARK: 主流程
 
-    static func fetchAll() async -> PanelData {
+    enum Section {
+        case header(PanelData, Int?, String?)
+        case ai([ServiceItem])
+        case risks([RiskItem])
+        case stream([ServiceItem])
+    }
+
+    static func fetchAll(previous: PanelData? = nil,
+                         onUpdate: @MainActor @escaping (PanelData) -> Void = { _ in }) async -> PanelData {
+        var current = previous ?? PanelData()
+        if current.ai.isEmpty {
+            current.ai = aiServices.map { ServiceItem(name: $0.name, status: "unknown") }
+        }
+        if current.stream.isEmpty {
+            current.stream = streamServices.map { ServiceItem(name: $0.name, status: "unknown") }
+        }
+        if current.risks.isEmpty { current.risks = RiskItem.placeholders }
+        let oldIP = current.ip
+        var headerOK = false
+
+        await withTaskGroup(of: Section.self) { group in
+            group.addTask {
+                let (head, fraud, exitLoc) = await fetchHeader()
+                return .header(head, fraud, exitLoc)
+            }
+            group.addTask { .ai(await checkAI()) }
+            for await section in group {
+                switch section {
+                case .header(let head, let fraud, let exitLoc):
+                    headerOK = head.ip != "—"
+                    if headerOK && oldIP != "—" && head.ip != oldIP {
+                        current.risks = RiskItem.placeholders
+                        current.stream = streamServices.map { ServiceItem(name: $0.name, status: "unknown") }
+                    }
+                    current = applyHeader(current, head)
+                    let ip = head.ip
+                    group.addTask {
+                        .risks(ip != "—" ? await checkRisk(ip: ip, fraud: fraud)
+                                         : RiskItem.placeholders)
+                    }
+                    group.addTask { .stream(await checkStream(exitLoc: exitLoc)) }
+                case .ai(let items):
+                    current.ai = mergeServices(old: current.ai, new: items,
+                                               keepOld: !headerOK || current.ip == oldIP)
+                case .risks(let items):
+                    current.risks = mergeRisks(old: current.risks, new: items,
+                                               keepOld: current.ip == oldIP)
+                case .stream(let items):
+                    current.stream = mergeServices(old: current.stream, new: items,
+                                                   keepOld: !headerOK || current.ip == oldIP)
+                }
+                let snapshot = current
+                await onUpdate(snapshot)
+            }
+        }
+        if headerOK {
+            current.updatedAt = Date()
+            Store.save(current)
+        }
+        return current
+    }
+
+    static func applyHeader(_ current: PanelData, _ head: PanelData) -> PanelData {
+        var out = current
+        if head.ip != "—" {
+            let sameIP = head.ip == current.ip
+            out.ip = head.ip
+            out.countryCode = head.countryCode.isEmpty && sameIP ? current.countryCode : head.countryCode
+            out.city = head.city.isEmpty && sameIP ? current.city : head.city
+            out.asn = head.asn.isEmpty && sameIP ? current.asn : head.asn
+            out.org = head.org.isEmpty && sameIP ? current.org : head.org
+            out.typeLabel = head.typeLabel.isEmpty && sameIP ? current.typeLabel : head.typeLabel
+            out.nativeLabel = head.nativeLabel.isEmpty && sameIP ? current.nativeLabel : head.nativeLabel
+            out.score = head.score ?? (sameIP ? current.score : nil)
+            out.grade = head.grade.isEmpty && sameIP ? current.grade : head.grade
+            out.humanPct = head.humanPct ?? (sameIP ? current.humanPct : nil)
+            out.riskLine = head.riskLine.isEmpty && sameIP ? current.riskLine : head.riskLine
+            out.nodeV4 = head.nodeV4 ?? (sameIP ? current.nodeV4 : nil)
+            out.nodeV6 = head.nodeV6 ?? (sameIP ? current.nodeV6 : nil)
+        }
+        if let v = head.localV4 { out.localV4 = v }
+        if let v = head.localV6 { out.localV6 = v }
+        return out
+    }
+
+    static func mergeRisks(old: [RiskItem], new: [RiskItem], keepOld: Bool) -> [RiskItem] {
+        guard keepOld else { return new }
+        return new.map { item in
+            if item.level >= 4, let prev = old.first(where: { $0.name == item.name }), prev.level < 4 {
+                return prev
+            }
+            return item
+        }
+    }
+
+    static func mergeServices(old: [ServiceItem], new: [ServiceItem], keepOld: Bool) -> [ServiceItem] {
+        guard keepOld else { return new }
+        return new.map { item in
+            if item.status == "unreachable" || item.status == "unknown",
+               let prev = old.first(where: { $0.name == item.name }),
+               prev.status == "ok" || prev.status == "blocked" || prev.status.hasPrefix("inferred") {
+                return prev
+            }
+            return item
+        }
+    }
+
+    static func fetchHeader() async -> (PanelData, Int?, String?) {
         var data = PanelData()
-        async let mainTask = json("https://my.ippure.com/v1/info")
-        async let reportTask = json("https://ipx.al/api/report/self", timeout: 15)
+        async let mainTask = json("https://my.ippure.com/v1/info", timeout: 7)
+        async let reportTask = json("https://ipx.al/api/report/self", timeout: 8)
         async let localTask = localIPs()
         async let nodeV6Task = plainIP("https://api64.ipify.org", v6: true)
-        async let aiTask = checkAI()
         async let exitTask = trace("https://www.cloudflare.com/cdn-cgi/trace")
         async let fallbackTask = fallbackIP()
 
@@ -68,7 +181,6 @@ enum Fetcher {
         let report = await reportTask
         let locals = await localTask
         let nodeV6 = await nodeV6Task
-        let ai = await aiTask
         let exit = await exitTask
         let fallback = await fallbackTask
 
@@ -139,23 +251,12 @@ enum Fetcher {
         data.localV4 = locals.0
         data.localV6 = locals.1
         if data.nodeV6 == nil { data.nodeV6 = nodeV6 }
-        data.ai = ai
         let exitLoc = exit?["loc"] ?? (data.countryCode.isEmpty ? nil : data.countryCode)
-        async let streamTask = checkStream(exitLoc: exitLoc)
-        if data.ip != "—" {
-            async let riskTask = checkRisk(ip: data.ip, fraud: fraud)
-            data.risks = await riskTask
-        } else {
-            data.risks = RiskItem.placeholders
-        }
-        data.stream = await streamTask
-        data.updatedAt = Date()
-        Store.save(data)
-        return data
+        return (data, fraud, exitLoc)
     }
 
     static func plainIP(_ url: String, v6: Bool) async -> String? {
-        guard let (t, _) = await text(url) else { return nil }
+        guard let (t, _) = await text(url, timeout: 6) else { return nil }
         let ip = t.trimmingCharacters(in: .whitespacesAndNewlines)
             .components(separatedBy: .whitespaces).first ?? ""
         guard !ip.isEmpty, ip.contains(":") == v6 else { return nil }
@@ -163,23 +264,38 @@ enum Fetcher {
     }
 
     static func fallbackIP() async -> String? {
-        for url in ["https://api.ipify.org", "https://api.ip.sb/ip", "https://ifconfig.me/ip"] {
-            if let ip = await plainIP(url, v6: false) { return ip }
-            if let ip = await plainIP(url, v6: true) { return ip }
+        await withTaskGroup(of: String?.self) { group in
+            for url in ["https://api.ipify.org", "https://api.ip.sb/ip", "https://ifconfig.me/ip"] {
+                group.addTask { await plainIP(url, v6: false) }
+                group.addTask { await plainIP(url, v6: true) }
+            }
+            group.addTask {
+                if let j = await json("https://ipinfo.io/json", timeout: 6),
+                   let ip = j["ip"] as? String { return ip }
+                return nil
+            }
+            for await ip in group {
+                if let ip = ip {
+                    group.cancelAll()
+                    return ip
+                }
+            }
+            return nil
         }
-        if let j = await json("https://ipinfo.io/json", timeout: 10),
-           let ip = j["ip"] as? String { return ip }
-        return nil
     }
 
     static func localIPs() async -> (String?, String?) {
-        var v4: String? = nil
-        if let j = await json("https://myip.ipip.net/json"),
-           let d = j["data"] as? [String: Any], let ip = d["ip"] as? String, !ip.contains(":") {
-            v4 = ip
-        }
+        async let v4Task: String? = {
+            if let j = await json("https://myip.ipip.net/json", timeout: 6),
+               let d = j["data"] as? [String: Any], let ip = d["ip"] as? String, !ip.contains(":") {
+                return ip
+            }
+            return nil
+        }()
+        async let traceTask = trace("https://www.qualcomm.cn/cdn-cgi/trace")
+        var v4 = await v4Task
         var v6: String? = nil
-        if let tr = await trace("https://www.qualcomm.cn/cdn-cgi/trace"), let ip = tr["ip"] {
+        if let tr = await traceTask, let ip = tr["ip"] {
             if ip.contains(":") { v6 = ip } else if v4 == nil { v4 = ip }
         }
         return (v4, v6)
@@ -189,20 +305,19 @@ enum Fetcher {
 
     static func checkRisk(ip: String, fraud: Int?) async -> [RiskItem] {
         let enc = ip.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ip
-        async let ncTask = json("https://ip.net.coffee/api/iprisk/\(enc)", timeout: 10)
-        let nc = await ncTask
+        let ncTask = Task { await json("https://ip.net.coffee/api/iprisk/\(enc)", timeout: 6) }
 
         async let ippure: RiskItem = {
             if let f = fraud { return .graded("IPPure", f) }
-            if let j = await json("https://my.ippure.com/v1/info", timeout: 10),
+            if let j = await json("https://my.ippure.com/v1/info", timeout: 6),
                let f = num(j["fraudScore"]) { return .graded("IPPure", Int(f.rounded())) }
             return .undetected("IPPure")
         }()
         async let ipapi: RiskItem = {
-            var ab = nc?["abuser_score"] as? String
+            var ab = (await ncTask.value)?["abuser_score"] as? String
             if ab == nil {
                 let q = ip.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ip
-                if let j = await json("https://api.ipapi.is/?q=\(q)", timeout: 10),
+                if let j = await json("https://api.ipapi.is/?q=\(q)", timeout: 6),
                    let company = j["company"] as? [String: Any] {
                     ab = company["abuser_score"] as? String
                 }
@@ -226,7 +341,7 @@ enum Fetcher {
             return RiskItem(name: "IPApi", text: "低 (\(pct))", level: 0)
         }()
         async let proxycheck: RiskItem = {
-            if let j = await json("https://proxycheck.io/v2/\(enc)?vpn=1&risk=1", timeout: 10),
+            if let j = await json("https://proxycheck.io/v2/\(enc)?vpn=1&risk=1", timeout: 6),
                (j["status"] as? String) == "ok",
                let node = j[ip] as? [String: Any], let r = num(node["risk"]) {
                 return .graded("ProxyCheck", Int(r.rounded()))
@@ -257,11 +372,11 @@ enum Fetcher {
                let s = j["security"] as? [String: Any] {
                 return verdict(s)
             }
-            if let nc = nc { return verdict(nc) }
+            if let nc = await ncTask.value { return verdict(nc) }
             return .undetected("IPRegistry")
         }()
         async let netcoffee: RiskItem = {
-            guard let nc = nc else { return .undetected("Net.Coffee") }
+            guard let nc = await ncTask.value else { return .undetected("Net.Coffee") }
             if let ts = num(nc["trust_score"]) {
                 let v = Int(ts.rounded())
                 if v >= 70 { return RiskItem(name: "Net.Coffee", text: "可信 (\(v))", level: 0) }
@@ -279,7 +394,7 @@ enum Fetcher {
             return .undetected("Net.Coffee")
         }()
         async let xbuding: RiskItem = {
-            if let j = await json("https://ip.xbuding.com/api/ip/\(enc)", timeout: 10),
+            if let j = await json("https://ip.xbuding.com/api/ip/\(enc)", timeout: 6),
                (j["ok"] as? Bool) == true,
                let report = j["report"] as? [String: Any], let r = num(report["riskScore"]) {
                 return .graded("XBuding", Int(r.rounded()))
@@ -347,7 +462,7 @@ enum Fetcher {
     static func checkOneAI(_ s: AIService) async -> ServiceItem {
         if s.url == "meta" {
             var status: String? = nil
-            if let (t, code) = await text("https://www.meta.ai/", timeout: 10) {
+            if let (t, code) = await text("https://www.meta.ai/", timeout: 6) {
                 if code == 200 {
                     if t.range(of: "not available in your (region|country)", options: [.regularExpression, .caseInsensitive]) != nil {
                         status = "blocked"
@@ -364,7 +479,7 @@ enum Fetcher {
             }
             if status == "ok" { return ServiceItem(name: s.name, status: "ok") }
             if status == "blocked" { return ServiceItem(name: s.name, status: "blocked") }
-            if let (_, code) = await request("https://www.meta.ai/favicon.ico", timeout: 10), code == 200 {
+            if let (_, code) = await request("https://www.meta.ai/favicon.ico", timeout: 6), code == 200 {
                 return ServiceItem(name: s.name, status: "ok")
             }
             return ServiceItem(name: s.name, status: status ?? "unreachable")
@@ -376,7 +491,7 @@ enum Fetcher {
             ]
             for (name, body) in rpcs {
                 if let (data, code) = await request(
-                    "https://gemini.google.com/_/BardChatUi/data/batchexecute", timeout: 8,
+                    "https://gemini.google.com/_/BardChatUi/data/batchexecute", timeout: 5,
                     method: "POST",
                     headers: ["Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
                               "accept-language": "en-US"],
@@ -388,7 +503,7 @@ enum Fetcher {
                     if t.contains(name) { return ServiceItem(name: s.name, status: "ok") }
                 }
             }
-            if let (t, code) = await text("https://gemini.google.com/app") {
+            if let (t, code) = await text("https://gemini.google.com/app", timeout: 6) {
                 if code == 302 || code == 403 || code == 429 {
                     return ServiceItem(name: s.name, status: "blocked")
                 }
@@ -399,7 +514,7 @@ enum Fetcher {
                     if t.contains("Gemini") { return ServiceItem(name: s.name, status: "ok") }
                 }
             }
-            if let j = await json("https://ipinfo.io/json", timeout: 10),
+            if let j = await json("https://ipinfo.io/json", timeout: 6),
                let country = j["country"] as? String {
                 let blocked = (aiBlocked[s.provider] ?? []).contains(country)
                 return ServiceItem(name: s.name, status: blocked ? "inferred-blocked" : "inferred-ok")
@@ -442,7 +557,7 @@ enum Fetcher {
         await withTaskGroup(of: (Int, ServiceItem).self) { group in
             for (i, s) in streamServices.enumerated() {
                 group.addTask {
-                    async let reach = request(s.fav + "?_=\(Int.random(in: 0...999999))", timeout: 10)
+                    async let reach = request(s.fav + "?_=\(Int.random(in: 0...999999))", timeout: 6)
                     async let own: [String: String]? = {
                         guard let u = s.traceURL else { return nil }
                         return await trace(u)
@@ -464,31 +579,142 @@ enum Fetcher {
 
     // MARK: 订阅流量
 
-    static func subInfo(name: String, url: String) async -> SubInfo {
+    static func subInfo(config: SubConfig) async -> SubInfo {
+        let name = config.name.trimmingCharacters(in: .whitespaces).isEmpty
+            ? "订阅" : config.name.trimmingCharacters(in: .whitespaces)
         var info = SubInfo(name: name)
-        guard !url.trimmingCharacters(in: .whitespaces).isEmpty,
-              let u = URL(string: url.trimmingCharacters(in: .whitespaces)) else { return info }
-        var req = URLRequest(url: u, timeoutInterval: 10)
-        req.setValue("clash.meta", forHTTPHeaderField: "User-Agent")
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = 10
-        guard let (_, resp) = try? await URLSession(configuration: cfg).data(for: req),
-              let http = resp as? HTTPURLResponse,
-              let header = http.value(forHTTPHeaderField: "subscription-userinfo") else { return info }
-        var up: Int64 = 0, down: Int64 = 0
+        info.resetDay = Int(config.resetDay) ?? 0
+        let url = config.url.trimmingCharacters(in: .whitespaces)
+        guard let u = URL(string: url), !url.isEmpty else { return info }
+        let cached = Store.loadSubInfo(url: url)
+        let uas = ["clash.meta", "clash-verge/v2.2.3", "v2rayN/6.42", "Surge/5.0",
+                   "Quantumult%20X/1.5.0", "mihomo/1.18.10", "Shadowrocket/2070"]
+        var bestNodes = cached?.nodeCount ?? 0
+        let deadline = Date().addingTimeInterval(16)
+        for ua in uas {
+            if info.ok && bestNodes > 0 { break }
+            if Date() > deadline { break }
+            var req = URLRequest(url: u, timeoutInterval: 6)
+            req.setValue(ua, forHTTPHeaderField: "User-Agent")
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            guard let (data, resp) = try? await session.data(for: req),
+                  let http = resp as? HTTPURLResponse else { continue }
+            let body = String(data: data, encoding: .utf8) ?? ""
+            bestNodes = max(bestNodes, countNodes(body))
+            if !info.ok {
+                if let header = http.value(forHTTPHeaderField: "subscription-userinfo"),
+                   parseSubHeader(header, into: &info) {
+                    // 已拿到用量
+                } else if parseSubBody(body, into: &info) {
+                    // 正文里解析到用量
+                }
+            }
+        }
+        info.nodeCount = bestNodes
+        if info.ok {
+            if info.total <= 0, let gb = Double(config.totalGB), gb > 0 {
+                info.total = Int64(gb * 1073741824)
+            }
+            let (today, series) = Store.recordSubUsage(url: url, remaining: info.remaining)
+            info.todayUsed = today
+            info.history = series
+            info.updatedAt = Date()
+            Store.saveSubInfo(info, url: url)
+            return info
+        }
+        if var cached = cached, cached.ok {
+            cached.name = name
+            cached.resetDay = info.resetDay
+            cached.nodeCount = max(cached.nodeCount, bestNodes)
+            cached.stale = true
+            return cached
+        }
+        return info
+    }
+
+    static func parseSubHeader(_ header: String, into info: inout SubInfo) -> Bool {
+        var up: Int64 = 0, down: Int64 = 0, total: Int64 = 0, expire: Int64 = 0
+        var found = false
         for part in header.split(separator: ";") {
-            let kv = part.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            let kv = part.split(separator: "=", maxSplits: 1)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
             guard kv.count == 2, let v = Int64(kv[1]) else { continue }
-            switch kv[0] {
-            case "upload": up = v
-            case "download": down = v
-            case "total": info.total = v
-            case "expire": info.expire = v
+            switch kv[0].lowercased() {
+            case "upload": up = v; found = true
+            case "download": down = v; found = true
+            case "total": total = v; found = true
+            case "expire": expire = v
             default: break
             }
         }
+        guard found else { return false }
         info.used = up + down
-        info.ok = info.total > 0
-        return info
+        info.total = total
+        info.expire = expire > 1000000000000 ? expire / 1000 : expire
+        info.ok = true
+        return true
+    }
+
+    static func parseSubBody(_ body: String, into info: inout SubInfo) -> Bool {
+        func bytes(_ pattern: String) -> Int64? {
+            guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+                  let m = re.firstMatch(in: body, range: NSRange(body.startIndex..., in: body)),
+                  let r1 = Range(m.range(at: 1), in: body),
+                  let r2 = Range(m.range(at: 2), in: body),
+                  let v = Double(body[r1]) else { return nil }
+            let powers = ["B": 0, "KB": 1, "MB": 2, "GB": 3, "TB": 4, "PB": 5]
+            guard let p = powers[String(body[r2]).uppercased()] else { return nil }
+            return Int64(v * pow(1024, Double(p)))
+        }
+        guard let remaining = bytes("剩余(?:流量)?[：:\\s]*([0-9]+(?:\\.[0-9]+)?)\\s*(PB|TB|GB|MB|KB|B)")
+        else { return false }
+        let total = bytes("(?:总(?:流量|量)|套餐流量)[：:\\s]*([0-9]+(?:\\.[0-9]+)?)\\s*(PB|TB|GB|MB|KB|B)")
+        let used = bytes("已用(?:流量)?[：:\\s]*([0-9]+(?:\\.[0-9]+)?)\\s*(PB|TB|GB|MB|KB|B)")
+        info.total = total ?? 0
+        info.used = used ?? (total != nil ? max(0, total! - remaining) : 0)
+        if info.total == 0 { info.used = 0 }
+        if let re = try? NSRegularExpression(
+            pattern: "(?:有效期|到期(?:时间)?|过期(?:时间)?)[：:\\s]*([12]\\d{3})[-/.](\\d{1,2})[-/.](\\d{1,2})"),
+           let m = re.firstMatch(in: body, range: NSRange(body.startIndex..., in: body)),
+           let ry = Range(m.range(at: 1), in: body),
+           let rm = Range(m.range(at: 2), in: body),
+           let rd = Range(m.range(at: 3), in: body),
+           let date = Calendar.current.date(from: DateComponents(
+               year: Int(body[ry]), month: Int(body[rm]), day: Int(body[rd]))) {
+            info.expire = Int64(date.timeIntervalSince1970)
+        }
+        info.ok = true
+        return true
+    }
+
+    static func countNodes(_ body: String) -> Int {
+        if body.isEmpty { return 0 }
+        let protocols = ["vmess://", "vless://", "trojan://", "hysteria2://", "hysteria://",
+                         "hy2://", "tuic://", "ssr://", "ss://", "snell://", "anytls://",
+                         "wireguard://", "wg://"]
+        func countLinks(_ text: String) -> Int {
+            protocols.reduce(0) { $0 + text.components(separatedBy: $1).count - 1 }
+        }
+        let direct = countLinks(body)
+        if direct > 0 { return direct }
+        if let range = body.range(of: "proxies:") {
+            let section = String(body[range.upperBound...])
+            let names = section.components(separatedBy: "- name:").count - 1
+                + section.components(separatedBy: "- {name:").count - 1
+            if names > 0 { return names }
+        }
+        if let re = try? NSRegularExpression(
+            pattern: "^\\s*[^#;\\n=]+?=\\s*(ss|ssr|vmess|vless|trojan|snell|tuic|hysteria2?|wireguard|anytls|socks5(-tls)?|https?)\\s*,",
+            options: [.caseInsensitive, .anchorsMatchLines]) {
+            let n = re.numberOfMatches(in: body, range: NSRange(body.startIndex..., in: body))
+            if n > 0 { return n }
+        }
+        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.count > 20,
+           let data = Data(base64Encoded: trimmed, options: [.ignoreUnknownCharacters]),
+           let decoded = String(data: data, encoding: .utf8) {
+            return countLinks(decoded)
+        }
+        return 0
     }
 }
