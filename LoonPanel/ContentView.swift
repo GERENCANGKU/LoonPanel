@@ -59,12 +59,27 @@ struct ContentView: View {
         }
     }
 
+    var titleRisks: [RiskItem] {
+        guard let risks = data?.risks, !risks.isEmpty else {
+            return RiskItem.placeholders
+        }
+        return risks
+    }
+
     var topBar: some View {
         HStack(alignment: .center, spacing: 16) {
-            Text("LoonPanel")
-                .font(.system(size: 20, weight: .bold))
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+            NavigationLink {
+                RiskSitesView(risks: titleRisks)
+            } label: {
+                Text("LoonPanel")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(height: 36)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             Spacer()
             Button {
                 showSettings = true

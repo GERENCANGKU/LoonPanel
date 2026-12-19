@@ -20,36 +20,43 @@ enum RiskSite {
 struct RiskSitesView: View {
     var risks: [RiskItem]
 
+    var rows: [[RiskItem]] {
+        stride(from: 0, to: risks.count, by: 2).map {
+            Array(risks[$0..<min($0 + 2, risks.count)])
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
-                ForEach(risks) { item in
-                    NavigationLink {
-                        WebPageView(title: item.name, url: RiskSite.url(for: item.name))
-                    } label: {
-                        HStack(spacing: 10) {
-                            Text(item.name)
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(.primary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                                .frame(width: 130, height: 30)
-                                .background(Color(.tertiarySystemBackground))
-                                .clipShape(Capsule())
-                            Spacer()
-                            Pill(text: item.text, color: item.color, fontSize: 12, width: 96)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.secondary)
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    HStack(spacing: 10) {
+                        ForEach(row) { item in
+                            NavigationLink {
+                                WebPageView(title: item.name, url: RiskSite.url(for: item.name))
+                            } label: {
+                                Text("\(item.name) · \(item.text)")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundColor(.white)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.6)
+                                    .padding(.horizontal, 8)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 40)
+                                    .background(item.color)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .frame(maxWidth: .infinity)
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .background(Color(.secondarySystemBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        ForEach(0..<(2 - row.count), id: \.self) { _ in
+                            Color.clear
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 40)
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
-                Text("点任意一行在 App 内打开网站，测的是当前出口 IP。")
+                Text("点任意按钮在 App 内打开网站，测的是当前出口 IP。")
                     .font(.system(size: 12))
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
