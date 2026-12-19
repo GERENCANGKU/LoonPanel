@@ -1,11 +1,18 @@
 import SwiftUI
 
+// pill 统一尺寸：风险分数、AI、流媒体同宽同高；双栈保持两列等分、高度一致。
+enum PillMetrics {
+    static let width: CGFloat = 70
+    static let height: CGFloat = 20
+    static let fontSize: CGFloat = 9.5
+}
+
 struct Pill: View {
     var text: String
     var color: Color
     var fontSize: CGFloat = 11
     var width: CGFloat? = nil
-    var height: CGFloat = 22
+    var height: CGFloat = PillMetrics.height
     var body: some View {
         Text(text)
             .font(.system(size: fontSize, weight: .semibold))
@@ -33,9 +40,9 @@ struct RiskRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Pill(text: item.text, color: item.color, fontSize: 10, width: 74)
+            Pill(text: item.text, color: item.color, fontSize: PillMetrics.fontSize, width: PillMetrics.width)
         }
-        .frame(height: 22)
+        .frame(height: PillMetrics.height)
     }
 }
 
@@ -60,18 +67,17 @@ struct ServicePill: View {
                 }
             }
             Text(item.name)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: PillMetrics.fontSize, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
                 .padding(.horizontal, 4)
-                .frame(maxWidth: .infinity)
-                .frame(height: 22)
+                .frame(width: PillMetrics.width, height: PillMetrics.height)
                 .background(item.color)
                 .clipShape(Capsule())
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 22)
+        .frame(height: PillMetrics.height)
     }
     var iconKey: String {
         switch item.name {
@@ -131,9 +137,9 @@ struct IPBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: v6 ? "6.circle.fill" : "4.circle.fill")
-                .font(.system(size: 10))
+                .font(.system(size: 9.5))
             Text(ip == nil ? (v6 ? "无 IPv6" : "—") : maskedIP(ip, mask: mask))
-                .font(.system(size: 11))
+                .font(.system(size: 10.5))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Spacer()
@@ -141,7 +147,7 @@ struct IPBadge: View {
         .foregroundColor(.white)
         .padding(.horizontal, 7)
         .frame(maxWidth: .infinity)
-        .frame(height: 22)
+        .frame(height: PillMetrics.height)
         .background(ip == nil ? Color.gray : Color(red: 0.20, green: 0.78, blue: 0.35))
         .clipShape(Capsule())
     }
@@ -172,13 +178,13 @@ struct ScoreBarView: View {
             let badgeX = min(max(pos, badgeW / 2), max(badgeW / 2, w - badgeW / 2))
             VStack(alignment: .leading, spacing: 4) {
                 ZStack(alignment: .topLeading) {
-                    Pill(text: "\(score)分 \(grade)", color: badgeColor, fontSize: 11)
+                    Pill(text: "\(score)分 \(grade)", color: badgeColor, fontSize: 10.5)
                         .frame(width: badgeW)
                         .offset(x: badgeX - badgeW / 2)
                     Text("▼")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundColor(badgeColor)
-                        .offset(x: pos - 5, y: 17)
+                        .offset(x: pos - 5, y: 18)
                 }
                 .frame(height: 30)
                 HStack(spacing: 2) {
@@ -251,7 +257,7 @@ struct HeaderView: View {
                          color: score >= 70 ? Color(red: 0.20, green: 0.78, blue: 0.35)
                               : score >= 50 ? Color(red: 1.0, green: 0.58, blue: 0.0)
                               : Color(red: 1.0, green: 0.23, blue: 0.19),
-                         fontSize: 11)
+                         fontSize: 10.5)
                 }
             }
         }
@@ -480,7 +486,7 @@ struct UnifiedIPHeaderView: View {
                  color: score >= 70 ? Color(red: 0.20, green: 0.78, blue: 0.35)
                       : score >= 50 ? Color(red: 1.0, green: 0.58, blue: 0.0)
                       : Color(red: 1.0, green: 0.23, blue: 0.19),
-                 fontSize: 11)
+                 fontSize: 10.5)
         }
     }
 }
@@ -504,7 +510,7 @@ struct ServiceGrid: View {
                     ForEach(0..<(columns - row.count), id: \.self) { _ in
                         Color.clear
                             .frame(maxWidth: .infinity)
-                            .frame(height: 22)
+                            .frame(height: PillMetrics.height)
                     }
                 }
             }
