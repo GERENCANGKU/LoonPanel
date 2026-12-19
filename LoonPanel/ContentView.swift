@@ -93,24 +93,25 @@ struct ContentView: View {
         let risks = data.risks.isEmpty ? RiskItem.placeholders : data.risks
         let worst = risks.filter { $0.level < 4 }.max { $0.level < $1.level }
         return VStack(alignment: .leading, spacing: 6) {
-            NavigationLink {
-                RiskSitesView(risks: risks)
-            } label: {
-                HStack {
-                    Text("风险检测")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.primary)
-                    Spacer()
-                    if let worst = worst {
-                        Pill(text: "最严重 \(worst.name) \(worst.text)", color: worst.color, fontSize: 10)
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.secondary)
+            HStack(spacing: 6) {
+                Text("风险检测")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.primary)
+                Spacer()
+                if let worst = worst {
+                    Pill(text: "最严重 \(worst.name) \(worst.text)", color: worst.color, fontSize: 10)
                 }
-                .contentShape(Rectangle())
+                NavigationLink {
+                    RiskSitesView(risks: risks)
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.secondary)
+                        .frame(width: 36, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 4) {
                     ForEach(Array(risks.prefix(4))) { RiskRow(item: $0) }
