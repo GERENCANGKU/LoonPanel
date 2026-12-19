@@ -39,8 +39,54 @@ struct RiskRow: View {
 struct ServicePill: View {
     var item: ServiceItem
     var body: some View {
-        Pill(text: item.name, color: item.color, fontSize: 11)
-            .frame(maxWidth: .infinity)
+        ZStack {
+            Text(item.name)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .padding(.leading, 18)
+                .padding(.trailing, 4)
+            HStack {
+                ZStack {
+                    Circle()
+                        .fill(Color.white.opacity(0.28))
+                        .frame(width: 16, height: 16)
+                    Image(systemName: iconName)
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundColor(.white)
+                }
+                Spacer()
+            }
+            .padding(.leading, 4)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 24)
+        .background(item.color)
+        .clipShape(Capsule())
+    }
+    var iconName: String {
+        switch item.name {
+        case "ChatGPT": return "bubble.left.and.bubble.right.fill"
+        case "OpenAI": return "cpu.fill"
+        case "Claude": return "sparkles"
+        case "Anthropic": return "a.circle.fill"
+        case "Grok": return "bolt.fill"
+        case "Perplexity": return "magnifyingglass"
+        case "Poe": return "text.bubble.fill"
+        case "Muse": return "infinity"
+        case "Gemini": return "wand.and.stars"
+        case "Netflix": return "play.fill"
+        case "YouTube": return "play.rectangle.fill"
+        case "Disney+": return "star.fill"
+        case "Prime": return "bag.fill"
+        case "Max", "Hulu", "Abema": return "tv.fill"
+        case "Spotify", "TikTok": return "music.note"
+        case "Crunchy": return "flame.fill"
+        case "巴哈": return "gamecontroller.fill"
+        case "BBC": return "antenna.radiowaves.left.and.right"
+        default: return "globe"
+        }
     }
 }
 
