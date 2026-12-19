@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WebKit
 
 enum RiskSite {
@@ -19,6 +20,7 @@ enum RiskSite {
 
 struct RiskSitesView: View {
     var risks: [RiskItem]
+    @State private var showLoonError = false
 
     var rows: [[RiskItem]] {
         stride(from: 0, to: risks.count, by: 2).map {
@@ -61,11 +63,45 @@ struct RiskSitesView: View {
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
+                Button {
+                    if let url = URL(string: "loon://") {
+                        UIApplication.shared.open(url) { ok in
+                            if !ok { showLoonError = true }
+                        }
+                    } else {
+                        showLoonError = true
+                    }
+                } label: {
+                    Label("打开 Loon", systemImage: "arrow.up.forward.app")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(Color(red: 0.35, green: 0.05, blue: 0.20))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .background(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.99, green: 0.90, blue: 0.95),
+                                    Color(red: 0.98, green: 0.71, blue: 0.82),
+                                    Color(red: 0.94, green: 0.38, blue: 0.57)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
             }
             .padding(16)
         }
         .navigationTitle("风险检测")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("打不开 Loon", isPresented: $showLoonError) {
+            Button("好", role: .cancel) { }
+        } message: {
+            Text("请确认已安装 Loon。")
+        }
     }
 }
 

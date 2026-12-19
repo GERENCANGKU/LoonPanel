@@ -8,6 +8,9 @@ struct SettingsView: View {
     @AppStorage("mediumAutoMin", store: Store.defaults) private var mediumAutoMin = 10
     @AppStorage("largeAutoMin", store: Store.defaults) private var largeAutoMin = 10
     @AppStorage("subAutoMin", store: Store.defaults) private var subAutoMin = 60
+    @AppStorage("notifyEnabled", store: Store.defaults) private var notifyEnabled = true
+    @AppStorage("notifyThreshold", store: Store.defaults) private var notifyThreshold = 20
+    @AppStorage("badgeMode", store: Store.defaults) private var badgeMode = "remain"
     @Binding var maskIP: Bool
     @Binding var subConfigs: [SubConfig]
     @Environment(\.dismiss) private var dismiss
@@ -26,6 +29,38 @@ struct SettingsView: View {
                     intervalPicker("中号卡", selection: $mediumAutoMin)
                     intervalPicker("大号卡", selection: $largeAutoMin)
                     intervalPicker("订阅流量", selection: $subAutoMin)
+                }
+                Section("通知和角标") {
+                    Toggle("流量/到期通知", isOn: $notifyEnabled)
+                        .onChange(of: notifyEnabled) { _, on in
+                            if on {
+                                Store.defaults.set(true, forKey: "notifyAsked")
+                                Notifier.requestPermission()
+                            } else {
+                                Notifier.check(subs: [])
+                            }
+                        }
+                    Picker("流量低于多少提醒", selection: $notifyThreshold) {
+                        ForEach([10, 20, 30, 50], id: \.self) { p in
+                            Text("\(p)%").tag(p)
+                        }
+                    }
+                    .disabled(!notifyEnabled)
+                    Picker("角标显示", selection: $badgeMode) {
+                        Text("剩余百分比").tag("remain")
+                        Text("风险系数").tag("risk")
+                        Text("关闭").tag("off")
+                    }
+                    .onChange(of: badgeMode) { _, mode in
+                        if mode != "off" {
+                            Store.defaults.set(true, forKey: "notifyAsked")
+                            Notifier.requestPermission()
+                        }
+                        Notifier.refreshBadge()
+                    }
+                    Text("剩余低于所选百分比提醒一次，低于 10% 再提醒一次；到期前 3 天和 1 天各提醒一次。角标可显示剩余百分比最低的订阅，或八家风险检测的最严重分数。打开 App 刷新数据时检查，到期提醒会提前排程。")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                 }
                 Section("App 图标") {
                     iconRow(name: "默认", iconName: nil)

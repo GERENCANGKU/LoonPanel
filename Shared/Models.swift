@@ -15,6 +15,20 @@ struct RiskItem: Codable, Identifiable {
         default: return Color.gray
         }
     }
+    // 统一成 0-100 风险系数，供角标取八家最严重分数。
+    // Net.Coffee 显示的是信任分，换算为 100-信任分；无数字的标签按等级估算。
+    var riskScore: Int? {
+        guard level < 4 else { return nil }
+        let number = text
+            .components(separatedBy: CharacterSet(charactersIn: "0123456789.").inverted)
+            .compactMap(Double.init)
+            .first
+        if let number {
+            let score = name == "Net.Coffee" ? 100 - number : number
+            return min(100, max(0, Int(score.rounded())))
+        }
+        return [0, 50, 80, 95][min(3, max(0, level))]
+    }
     static func undetected(_ name: String) -> RiskItem { RiskItem(name: name, text: "未检测", level: 4) }
     static var placeholders: [RiskItem] {
         ["ProxyCheck", "IPPure", "IPApi", "XBuding",

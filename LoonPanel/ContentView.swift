@@ -394,6 +394,7 @@ struct ContentView: View {
         guard let current = data, !loading else { return }
         loading = true
         data = await Fetcher.fetchMedium(previous: current)
+        if let data { Notifier.updateRiskBadge(risks: data.risks) }
         WidgetCenter.shared.reloadAllTimelines()
         loading = false
     }
@@ -414,8 +415,10 @@ struct ContentView: View {
         Task { await refreshSubs() }
         let result = await Fetcher.fetchAll(previous: data) { partial in
             data = partial
+            Notifier.updateRiskBadge(risks: partial.risks)
         }
         data = result
+        Notifier.updateRiskBadge(risks: result.risks)
         WidgetCenter.shared.reloadAllTimelines()
         loading = false
     }
@@ -444,6 +447,8 @@ struct ContentView: View {
         subsLoading = true
         subs = await fetchSubs()
         subsLoading = false
+        Notifier.requestPermissionIfNeeded()
+        Notifier.check(subs: subs)
     }
 
     var activeSubConfigs: [SubConfig] {
