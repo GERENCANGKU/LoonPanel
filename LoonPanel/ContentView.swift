@@ -54,9 +54,7 @@ struct ContentView: View {
             .sheet(isPresented: $showSettings) {
                 SettingsView(maskIP: $maskIP, subURL1: $subURL1, subURL2: $subURL2)
             }
-            .task {
-                if data == nil { await refresh() } else { await refreshSubs() }
-            }
+            .task { await refresh() }
         }
     }
 
@@ -74,16 +72,17 @@ struct ContentView: View {
     }
 
     func riskSection(_ data: PanelData) -> some View {
+        let risks = data.risks.isEmpty ? RiskItem.placeholders : data.risks
         VStack(alignment: .leading, spacing: 6) {
             Text("风险检测")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(.secondary)
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 4) {
-                    ForEach(Array(data.risks.prefix(4))) { RiskRow(item: $0) }
+                    ForEach(Array(risks.prefix(4))) { RiskRow(item: $0) }
                 }
                 VStack(spacing: 4) {
-                    ForEach(Array(data.risks.dropFirst(4))) { RiskRow(item: $0) }
+                    ForEach(Array(risks.dropFirst(4))) { RiskRow(item: $0) }
                 }
             }
         }
@@ -142,7 +141,7 @@ struct ContentView: View {
 
     func refresh() async {
         loading = true
-        data = await Fetcher.fetchAll()
+        data = await Task { await Fetcher.fetchAll() }.value
         await refreshSubs()
         WidgetCenter.shared.reloadAllTimelines()
         loading = false

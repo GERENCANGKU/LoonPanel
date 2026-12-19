@@ -16,6 +16,10 @@ struct RiskItem: Codable, Identifiable {
         }
     }
     static func undetected(_ name: String) -> RiskItem { RiskItem(name: name, text: "未检测", level: 4) }
+    static var placeholders: [RiskItem] {
+        ["ProxyCheck", "IPPure", "IPApi", "XBuding",
+         "HProxy", "IPRegistry", "Net.Coffee", "IPFinal"].map { undetected($0) }
+    }
     static func graded(_ name: String, _ risk: Int) -> RiskItem {
         if risk >= 80 { return RiskItem(name: name, text: "极高 (\(risk))", level: 3) }
         if risk >= 70 { return RiskItem(name: name, text: "高危 (\(risk))", level: 2) }
@@ -52,7 +56,7 @@ struct PanelData: Codable {
     var localV6: String? = nil
     var nodeV4: String? = nil
     var nodeV6: String? = nil
-    var risks: [RiskItem] = []
+    var risks: [RiskItem] = RiskItem.placeholders
     var ai: [ServiceItem] = []
     var stream: [ServiceItem] = []
     var updatedAt: Date = Date()

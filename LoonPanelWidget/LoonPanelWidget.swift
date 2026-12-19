@@ -43,11 +43,12 @@ struct MediumView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(.secondary)
             HStack(alignment: .top, spacing: 14) {
+                let risks = data.risks.isEmpty ? RiskItem.placeholders : data.risks
                 VStack(spacing: 2) {
-                    ForEach(Array(data.risks.prefix(4))) { RiskRow(item: $0) }
+                    ForEach(Array(risks.prefix(4))) { RiskRow(item: $0) }
                 }
                 VStack(spacing: 2) {
-                    ForEach(Array(data.risks.dropFirst(4))) { RiskRow(item: $0) }
+                    ForEach(Array(risks.dropFirst(4))) { RiskRow(item: $0) }
                 }
             }
             Spacer(minLength: 0)

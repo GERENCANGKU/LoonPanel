@@ -3,12 +3,14 @@ import Foundation
 enum Fetcher {
     static let ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
-    static func request(_ url: String, timeout: TimeInterval = 8, method: String = "GET",
+    static func request(_ url: String, timeout: TimeInterval = 12, method: String = "GET",
                         headers: [String: String] = [:], body: Data? = nil) async -> (Data, Int)? {
         guard let u = URL(string: url) else { return nil }
         var req = URLRequest(url: u, timeoutInterval: timeout)
         req.httpMethod = method
         req.setValue(ua, forHTTPHeaderField: "User-Agent")
+        req.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         req.httpBody = body
         let cfg = URLSessionConfiguration.ephemeral
@@ -20,12 +22,12 @@ enum Fetcher {
         } catch { return nil }
     }
 
-    static func json(_ url: String, timeout: TimeInterval = 8) async -> [String: Any]? {
+    static func json(_ url: String, timeout: TimeInterval = 12) async -> [String: Any]? {
         guard let (data, code) = await request(url, timeout: timeout), code >= 200, code < 400 else { return nil }
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
-    static func text(_ url: String, timeout: TimeInterval = 8) async -> (String, Int)? {
+    static func text(_ url: String, timeout: TimeInterval = 12) async -> (String, Int)? {
         guard let (data, code) = await request(url, timeout: timeout) else { return nil }
         return (String(data: data, encoding: .utf8) ?? "", code)
     }
@@ -46,7 +48,7 @@ enum Fetcher {
     }
 
     static func trace(_ url: String) async -> [String: String]? {
-        guard let (t, code) = await text(url, timeout: 5), code >= 200, code < 400 else { return nil }
+        guard let (t, code) = await text(url, timeout: 10), code >= 200, code < 400 else { return nil }
         return parseTrace(t)
     }
 
@@ -60,6 +62,7 @@ enum Fetcher {
         async let nodeV6Task = plainIP("https://api64.ipify.org", v6: true)
         async let aiTask = checkAI()
         async let exitTask = trace("https://www.cloudflare.com/cdn-cgi/trace")
+        async let fallbackTask = fallbackIP()
 
         let main = await mainTask
         let report = await reportTask
@@ -67,6 +70,7 @@ enum Fetcher {
         let nodeV6 = await nodeV6Task
         let ai = await aiTask
         let exit = await exitTask
+        let fallback = await fallbackTask
 
         var fraud: Int? = nil
         if let m = main, let ip = m["ip"] as? String {
@@ -122,15 +126,29 @@ enum Fetcher {
                 }
             }
         }
+        if data.ip == "—" {
+            if let ip = exit?["ip"] {
+                data.ip = ip
+                if ip.contains(":") { data.nodeV6 = ip } else { data.nodeV4 = ip }
+            } else if let ip = fallback {
+                data.ip = ip
+                if ip.contains(":") { data.nodeV6 = ip } else { data.nodeV4 = ip }
+            }
+            if data.countryCode.isEmpty, let loc = exit?["loc"] { data.countryCode = loc }
+        }
         data.localV4 = locals.0
         data.localV6 = locals.1
         if data.nodeV6 == nil { data.nodeV6 = nodeV6 }
         data.ai = ai
         let exitLoc = exit?["loc"] ?? (data.countryCode.isEmpty ? nil : data.countryCode)
-        data.stream = await checkStream(exitLoc: exitLoc)
+        async let streamTask = checkStream(exitLoc: exitLoc)
         if data.ip != "—" {
-            data.risks = await checkRisk(ip: data.ip, fraud: fraud)
+            async let riskTask = checkRisk(ip: data.ip, fraud: fraud)
+            data.risks = await riskTask
+        } else {
+            data.risks = RiskItem.placeholders
         }
+        data.stream = await streamTask
         data.updatedAt = Date()
         Store.save(data)
         return data
@@ -142,6 +160,16 @@ enum Fetcher {
             .components(separatedBy: .whitespaces).first ?? ""
         guard !ip.isEmpty, ip.contains(":") == v6 else { return nil }
         return ip
+    }
+
+    static func fallbackIP() async -> String? {
+        for url in ["https://api.ipify.org", "https://api.ip.sb/ip", "https://ifconfig.me/ip"] {
+            if let ip = await plainIP(url, v6: false) { return ip }
+            if let ip = await plainIP(url, v6: true) { return ip }
+        }
+        if let j = await json("https://ipinfo.io/json", timeout: 10),
+           let ip = j["ip"] as? String { return ip }
+        return nil
     }
 
     static func localIPs() async -> (String?, String?) {
@@ -161,12 +189,12 @@ enum Fetcher {
 
     static func checkRisk(ip: String, fraud: Int?) async -> [RiskItem] {
         let enc = ip.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ip
-        async let ncTask = json("https://ip.net.coffee/api/iprisk/\(enc)", timeout: 6)
+        async let ncTask = json("https://ip.net.coffee/api/iprisk/\(enc)", timeout: 10)
         let nc = await ncTask
 
         async let ippure: RiskItem = {
             if let f = fraud { return .graded("IPPure", f) }
-            if let j = await json("https://my.ippure.com/v1/info", timeout: 5),
+            if let j = await json("https://my.ippure.com/v1/info", timeout: 10),
                let f = num(j["fraudScore"]) { return .graded("IPPure", Int(f.rounded())) }
             return .undetected("IPPure")
         }()
@@ -174,7 +202,7 @@ enum Fetcher {
             var ab = nc?["abuser_score"] as? String
             if ab == nil {
                 let q = ip.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ip
-                if let j = await json("https://api.ipapi.is/?q=\(q)", timeout: 5),
+                if let j = await json("https://api.ipapi.is/?q=\(q)", timeout: 10),
                    let company = j["company"] as? [String: Any] {
                     ab = company["abuser_score"] as? String
                 }
@@ -198,7 +226,7 @@ enum Fetcher {
             return RiskItem(name: "IPApi", text: "低 (\(pct))", level: 0)
         }()
         async let proxycheck: RiskItem = {
-            if let j = await json("https://proxycheck.io/v2/\(enc)?vpn=1&risk=1", timeout: 5),
+            if let j = await json("https://proxycheck.io/v2/\(enc)?vpn=1&risk=1", timeout: 10),
                (j["status"] as? String) == "ok",
                let node = j[ip] as? [String: Any], let r = num(node["risk"]) {
                 return .graded("ProxyCheck", Int(r.rounded()))
@@ -251,7 +279,7 @@ enum Fetcher {
             return .undetected("Net.Coffee")
         }()
         async let xbuding: RiskItem = {
-            if let j = await json("https://ip.xbuding.com/api/ip/\(enc)", timeout: 6),
+            if let j = await json("https://ip.xbuding.com/api/ip/\(enc)", timeout: 10),
                (j["ok"] as? Bool) == true,
                let report = j["report"] as? [String: Any], let r = num(report["riskScore"]) {
                 return .graded("XBuding", Int(r.rounded()))
@@ -336,7 +364,7 @@ enum Fetcher {
             }
             if status == "ok" { return ServiceItem(name: s.name, status: "ok") }
             if status == "blocked" { return ServiceItem(name: s.name, status: "blocked") }
-            if let (_, code) = await request("https://www.meta.ai/favicon.ico", timeout: 6), code == 200 {
+            if let (_, code) = await request("https://www.meta.ai/favicon.ico", timeout: 10), code == 200 {
                 return ServiceItem(name: s.name, status: "ok")
             }
             return ServiceItem(name: s.name, status: status ?? "unreachable")
@@ -371,7 +399,7 @@ enum Fetcher {
                     if t.contains("Gemini") { return ServiceItem(name: s.name, status: "ok") }
                 }
             }
-            if let j = await json("https://ipinfo.io/json", timeout: 5),
+            if let j = await json("https://ipinfo.io/json", timeout: 10),
                let country = j["country"] as? String {
                 let blocked = (aiBlocked[s.provider] ?? []).contains(country)
                 return ServiceItem(name: s.name, status: blocked ? "inferred-blocked" : "inferred-ok")
@@ -414,7 +442,7 @@ enum Fetcher {
         await withTaskGroup(of: (Int, ServiceItem).self) { group in
             for (i, s) in streamServices.enumerated() {
                 group.addTask {
-                    async let reach = request(s.fav + "?_=\(Int.random(in: 0...999999))", timeout: 6)
+                    async let reach = request(s.fav + "?_=\(Int.random(in: 0...999999))", timeout: 10)
                     async let own: [String: String]? = {
                         guard let u = s.traceURL else { return nil }
                         return await trace(u)

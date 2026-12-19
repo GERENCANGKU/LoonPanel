@@ -37,3 +37,6 @@ DOMAIN,ani.gamer.com.tw,PROXY
 DOMAIN-SUFFIX,abema.tv,PROXY
 DOMAIN-SUFFIX,bbc.co.uk,PROXY
 DOMAIN,www.cloudflare.com,PROXY
+DOMAIN,api.ipify.org,PROXY
+DOMAIN,api.ip.sb,PROXY
+DOMAIN,ifconfig.me,PROXY
