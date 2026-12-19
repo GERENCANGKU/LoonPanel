@@ -1,0 +1,125 @@
+import Foundation
+import SwiftUI
+
+struct RiskItem: Codable, Identifiable {
+    var name: String
+    var text: String
+    var level: Int
+    var id: String { name }
+    var color: Color {
+        switch level {
+        case 0: return Color(red: 0.20, green: 0.78, blue: 0.35)
+        case 1: return Color(red: 1.0, green: 0.58, blue: 0.0)
+        case 2: return Color(red: 1.0, green: 0.42, blue: 0.0)
+        case 3: return Color(red: 1.0, green: 0.23, blue: 0.19)
+        default: return Color.gray
+        }
+    }
+    static func undetected(_ name: String) -> RiskItem { RiskItem(name: name, text: "未检测", level: 4) }
+    static func graded(_ name: String, _ risk: Int) -> RiskItem {
+        if risk >= 80 { return RiskItem(name: name, text: "极高 (\(risk))", level: 3) }
+        if risk >= 70 { return RiskItem(name: name, text: "高危 (\(risk))", level: 2) }
+        if risk >= 40 { return RiskItem(name: name, text: "中等 (\(risk))", level: 1) }
+        return RiskItem(name: name, text: "低危 (\(risk))", level: 0)
+    }
+}
+
+struct ServiceItem: Codable, Identifiable {
+    var name: String
+    var status: String
+    var id: String { name }
+    var ok: Bool { status == "ok" || status == "inferred-ok" }
+    var color: Color {
+        if status == "ok" { return Color(red: 0.20, green: 0.78, blue: 0.35) }
+        if status == "inferred-ok" || status == "unknown" { return Color(red: 1.0, green: 0.58, blue: 0.0) }
+        return Color(red: 1.0, green: 0.23, blue: 0.19)
+    }
+}
+
+struct PanelData: Codable {
+    var ip: String = "—"
+    var countryCode: String = ""
+    var city: String = ""
+    var asn: String = ""
+    var org: String = ""
+    var typeLabel: String = ""
+    var nativeLabel: String = ""
+    var score: Int? = nil
+    var grade: String = ""
+    var humanPct: Double? = nil
+    var riskLine: String = ""
+    var localV4: String? = nil
+    var localV6: String? = nil
+    var nodeV4: String? = nil
+    var nodeV6: String? = nil
+    var risks: [RiskItem] = []
+    var ai: [ServiceItem] = []
+    var stream: [ServiceItem] = []
+    var updatedAt: Date = Date()
+
+    var place: String {
+        let name = CountryName.of(countryCode)
+        return city.isEmpty ? name : "\(name) · \(city)"
+    }
+    var flag: String {
+        guard countryCode.count == 2 else { return "" }
+        var s = ""
+        for c in countryCode.uppercased().unicodeScalars {
+            if let scalar = UnicodeScalar(0x1F1E6 + c.value - 65) { s.unicodeScalars.append(scalar) }
+        }
+        return s
+    }
+    var aiOk: Int { ai.filter { $0.ok }.count }
+    var streamOk: Int { stream.filter { $0.status == "ok" }.count }
+    var updateText: String {
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm"
+        return f.string(from: updatedAt)
+    }
+}
+
+enum CountryName {
+    static let map: [String: String] = [
+        "US": "美国", "CN": "中国", "HK": "香港", "TW": "台湾", "JP": "日本", "KR": "韩国",
+        "SG": "新加坡", "GB": "英国", "DE": "德国", "FR": "法国", "NL": "荷兰", "AU": "澳大利亚",
+        "CA": "加拿大", "RU": "俄罗斯", "IN": "印度", "BR": "巴西", "ID": "印度尼西亚",
+        "MY": "马来西亚", "TH": "泰国", "VN": "越南", "PH": "菲律宾", "IT": "意大利",
+        "ES": "西班牙", "SE": "瑞典", "CH": "瑞士", "NO": "挪威", "FI": "芬兰", "DK": "丹麦",
+        "PL": "波兰", "TR": "土耳其", "AE": "阿联酋", "IL": "以色列", "NZ": "新西兰",
+        "MX": "墨西哥", "AR": "阿根廷", "CL": "智利", "ZA": "南非", "EG": "埃及",
+        "UA": "乌克兰", "IE": "爱尔兰", "AT": "奥地利", "BE": "比利时", "CZ": "捷克",
+        "PT": "葡萄牙", "GR": "希腊",
+    ]
+    static func of(_ cc: String) -> String { map[cc] ?? (cc.isEmpty ? "未知地区" : cc) }
+}
+
+func maskedIP(_ ip: String?, mask: Bool) -> String {
+    guard let ip = ip, !ip.isEmpty else { return "—" }
+    if !mask { return ip }
+    if ip.contains(":") {
+        let p = ip.split(separator: ":").map(String.init)
+        return p.count > 1 ? "\(p[0])::\(p[p.count - 1])" : ip
+    }
+    let p = ip.split(separator: ".").map(String.init)
+    return p.count == 4 ? "\(p[0]).***.***.\(p[3])" : ip
+}
+
+struct SubInfo: Codable, Identifiable {
+    var name: String
+    var used: Int64 = 0
+    var total: Int64 = 0
+    var expire: Int64 = 0
+    var ok: Bool = false
+    var id: String { name }
+    var remaining: Int64 { max(0, total - used) }
+    var ratio: Double { total > 0 ? min(1, Double(used) / Double(total)) : 0 }
+}
+
+func formatBytes(_ v: Int64) -> String {
+    let units = ["B", "KB", "MB", "GB", "TB"]
+    var x = Double(v)
+    var i = 0
+    while x >= 1024 && i < units.count - 1 { x /= 1024; i += 1 }
+    if i == 0 { return "\(v) B" }
+    return String(format: x >= 100 ? "%.0f %@" : "%.1f %@", x, units[i])
+}
