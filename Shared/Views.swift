@@ -48,13 +48,21 @@ struct ServicePill: View {
                 .padding(.leading, 18)
                 .padding(.trailing, 4)
             HStack {
-                ZStack {
-                    Circle()
-                        .fill(Color.white.opacity(0.28))
+                if let brand = BrandIcons.image(for: iconKey) {
+                    Image(uiImage: brand)
+                        .resizable()
+                        .scaledToFit()
                         .frame(width: 16, height: 16)
-                    Image(systemName: iconName)
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundColor(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                } else {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.28))
+                            .frame(width: 16, height: 16)
+                        Image(systemName: iconName)
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundColor(.white)
+                    }
                 }
                 Spacer()
             }
@@ -64,6 +72,32 @@ struct ServicePill: View {
         .frame(height: 24)
         .background(item.color)
         .clipShape(Capsule())
+    }
+    var iconKey: String {
+        switch item.name {
+        case "ChatGPT": return "chatgpt"
+        case "OpenAI": return "openai"
+        case "Claude": return "claude"
+        case "Anthropic": return "anthropic"
+        case "Grok": return "grok"
+        case "Perplexity": return "perplexity"
+        case "Poe": return "poe"
+        case "Muse": return "muse"
+        case "Gemini": return "gemini"
+        case "Netflix": return "netflix"
+        case "YouTube": return "youtube"
+        case "Disney+": return "disney"
+        case "Prime": return "prime"
+        case "Max": return "hbomax"
+        case "Hulu": return "hulu"
+        case "Spotify": return "spotify"
+        case "TikTok": return "tiktok"
+        case "Crunchy": return "crunchyroll"
+        case "巴哈": return "bahamut"
+        case "Abema": return "abema"
+        case "BBC": return "bbc"
+        default: return ""
+        }
     }
     var iconName: String {
         switch item.name {

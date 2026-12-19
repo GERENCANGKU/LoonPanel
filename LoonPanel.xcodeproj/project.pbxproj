@@ -17,6 +17,8 @@
 		00000000000000000000001B /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* Store.swift */; };
 		000000000000000000000017 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000A /* Views.swift */; };
 		00000000000000000000001C /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000A /* Views.swift */; };
+		000000000000000000000041 /* BrandIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000040 /* BrandIcons.swift */; };
+		000000000000000000000042 /* BrandIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000040 /* BrandIcons.swift */; };
 		000000000000000000000018 /* LoonPanelWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000B /* LoonPanelWidget.swift */; };
 		00000000000000000000001D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000006 /* Assets.xcassets */; };
 		00000000000000000000001E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000E /* Assets.xcassets */; };
@@ -60,6 +62,7 @@
 		000000000000000000000008 /* Fetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fetcher.swift; sourceTree = "<group>"; };
 		000000000000000000000009 /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
 		00000000000000000000000A /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		000000000000000000000040 /* BrandIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandIcons.swift; sourceTree = "<group>"; };
 		00000000000000000000000B /* LoonPanelWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoonPanelWidget.swift; sourceTree = "<group>"; };
 		00000000000000000000000C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		00000000000000000000000D /* LoonPanelWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LoonPanelWidget.entitlements; sourceTree = "<group>"; };
@@ -114,6 +117,7 @@
 				000000000000000000000008 /* Fetcher.swift */,
 				000000000000000000000009 /* Store.swift */,
 				00000000000000000000000A /* Views.swift */,
+				000000000000000000000040 /* BrandIcons.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -244,6 +248,7 @@
 				000000000000000000000015 /* Fetcher.swift in Sources */,
 				000000000000000000000016 /* Store.swift in Sources */,
 				000000000000000000000017 /* Views.swift in Sources */,
+				000000000000000000000041 /* BrandIcons.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -256,6 +261,7 @@
 				00000000000000000000001A /* Fetcher.swift in Sources */,
 				00000000000000000000001B /* Store.swift in Sources */,
 				00000000000000000000001C /* Views.swift in Sources */,
+				000000000000000000000042 /* BrandIcons.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -318,11 +324,11 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = LoonPanel/LoonPanel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanel/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.0.2;
+				MARKETING_VERSION = 0.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -339,11 +345,11 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = LoonPanel/LoonPanel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanel/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.0.2;
+				MARKETING_VERSION = 0.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -357,11 +363,11 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = LoonPanelWidget/LoonPanelWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanelWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.0.2;
+				MARKETING_VERSION = 0.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel.LoonPanelWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -376,11 +382,11 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = LoonPanelWidget/LoonPanelWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanelWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.0.2;
+				MARKETING_VERSION = 0.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel.LoonPanelWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
