@@ -62,7 +62,7 @@ struct LargeView: View {
         VStack(alignment: .leading, spacing: 8) {
             LargeHeaderView(data: data, mask: Store.maskIP, compact: true)
             HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("AI 检测").font(.system(size: 12, weight: .semibold))
                         Spacer()
@@ -82,8 +82,8 @@ struct LargeView: View {
                         Text("\(data.streamOk)/\(data.stream.count)")
                             .font(.system(size: 10)).foregroundColor(.secondary)
                     }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 6),
-                                        GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 5),
+                                        GridItem(.flexible(), spacing: 5)], spacing: 5) {
                         ForEach(data.stream) { ServicePill(item: $0) }
                     }
                 }

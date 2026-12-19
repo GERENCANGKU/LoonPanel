@@ -12,20 +12,25 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            VStack(spacing: 0) {
+                topBar
+                ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let data = data {
                         VStack(alignment: .leading, spacing: 8) {
-                            MediumHeaderView(data: data, mask: maskIP)
+                            UnifiedIPHeaderView(data: data, mask: maskIP, source: .medium)
                             ipBadges(data)
                         }
                         .padding(10)
                         .background(Color(.secondarySystemBackground))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
-                        LargeHeaderView(data: data, mask: maskIP)
-                            .padding(10)
-                            .background(Color(.secondarySystemBackground))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        VStack(alignment: .leading, spacing: 8) {
+                            UnifiedIPHeaderView(data: data, mask: maskIP, source: .large)
+                            ipBadges(data)
+                        }
+                        .padding(10)
+                        .background(Color(.secondarySystemBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                         riskSection(data)
                         serviceSection(title: "AI 检测", count: "\(data.aiOk)/\(data.ai.count) 可用",
                                        items: data.ai, columns: 3)
@@ -42,31 +47,10 @@ struct ContentView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 16)
+                }
+                .refreshable { await refresh() }
             }
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Text("LoonPanel")
-                        .font(.system(size: 20, weight: .bold))
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        Task { await refresh() }
-                    } label: {
-                        if loading { ProgressView() } else { Image(systemName: "arrow.clockwise") }
-                    }
-                    .disabled(loading)
-                }
-            }
-            .refreshable { await refresh() }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings, onDismiss: {
                 Task { await refreshSubs() }
             }) {
@@ -74,6 +58,37 @@ struct ContentView: View {
             }
             .task { await refresh() }
         }
+    }
+
+    var topBar: some View {
+        HStack(alignment: .center, spacing: 16) {
+            Text("LoonPanel")
+                .font(.system(size: 20, weight: .bold))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer()
+            Button {
+                showSettings = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 20))
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
+            }
+            Button {
+                Task { await refresh() }
+            } label: {
+                Group {
+                    if loading { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+                }
+                .font(.system(size: 20))
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
+            }
+            .disabled(loading)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
     }
 
     func ipBadges(_ data: PanelData) -> some View {
@@ -129,7 +144,7 @@ struct ContentView: View {
                 Spacer()
                 Text(count).font(.system(size: 11)).foregroundColor(.secondary)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns), spacing: 6) {
                 ForEach(items) { ServicePill(item: $0) }
             }
         }

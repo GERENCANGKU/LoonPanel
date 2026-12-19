@@ -59,12 +59,12 @@ struct ServicePill: View {
                 }
             }
             Text(item.name)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)
-                .frame(height: 24)
+                .frame(height: 20)
                 .background(item.color)
                 .clipShape(Capsule())
         }
@@ -315,17 +315,22 @@ struct MediumHeaderView: View {
                     .font(.system(size: 10))
                     .foregroundColor(.secondary)
             }
-            HStack(alignment: .center, spacing: 8) {
-                Text(maskedIP(head.ip, mask: mask))
-                    .font(.system(size: compact ? 17 : 22, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(subtitle(head))
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-                Spacer(minLength: 4)
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(maskedIP(head.ip, mask: mask))
+                        .font(.system(size: compact ? 17 : 22, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if !subtitle(head).isEmpty {
+                        Text(subtitle(head))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if let worst = worst {
                     Pill(text: worst.text, color: worst.color, fontSize: 11)
                 } else if !head.typeLabel.isEmpty {
@@ -341,7 +346,7 @@ struct MediumHeaderView: View {
     func subtitle(_ head: IPHead) -> String {
         var parts: [String] = []
         if !head.asn.isEmpty { parts.append(head.asn) }
-        let orgName = HeaderView.cleanOrg(head.org, limit: compact ? 12 : 18)
+        let orgName = HeaderView.cleanOrg(head.org, limit: compact ? 24 : 48)
         if !orgName.isEmpty { parts.append(orgName) }
         if !head.typeLabel.isEmpty { parts.append(head.typeLabel) }
         if !head.nativeLabel.isEmpty { parts.append(head.nativeLabel) }
@@ -376,15 +381,17 @@ struct LargeHeaderView: View {
                         Text(subtitle(head))
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.55)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     if !head.riskLine.isEmpty {
                         Text(head.riskLine)
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(Color(red: 1.0, green: 0.58, blue: 0.0))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -402,5 +409,85 @@ struct LargeHeaderView: View {
         if !head.typeLabel.isEmpty { parts.append(head.typeLabel) }
         if let h = head.humanPct { parts.append(String(format: "人类 %.1f%%", h)) }
         return parts.joined(separator: " · ")
+    }
+}
+
+// App 内两个 IP 头共用同一套中号式排版；数据源仍各自独立。
+// 桌面小组件继续用上面的 MediumHeaderView / LargeHeaderView，不受影响。
+struct UnifiedIPHeaderView: View {
+    enum Source { case medium, large }
+    var data: PanelData
+    var mask: Bool
+    var source: Source
+
+    var head: IPHead {
+        source == .medium ? data.mediumHeadOrFallback : data.largeHeadOrFallback
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("\(head.flag) \(head.place)")
+                    .font(.system(size: 16, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer()
+                Text("更新 \(data.updateText)")
+                    .font(.system(size: 10))
+                    .foregroundColor(.secondary)
+            }
+            HStack(alignment: .center, spacing: 8) {
+                Text(maskedIP(head.ip, mask: mask))
+                    .font(.system(size: 22, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .layoutPriority(1)
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.55)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Spacer()
+                }
+                badge
+            }
+        }
+    }
+
+    // ASN · 服务商 · 家宽/机房 · 原生/广播（头二另带人类%），长服务商名靠缩字号/换行完整显示
+    var subtitle: String {
+        var parts: [String] = []
+        if !head.asn.isEmpty { parts.append(head.asn) }
+        let orgName = HeaderView.cleanOrg(head.org, limit: 80)
+        if !orgName.isEmpty { parts.append(orgName) }
+        if !head.typeLabel.isEmpty { parts.append(head.typeLabel) }
+        if !head.nativeLabel.isEmpty { parts.append(head.nativeLabel) }
+        if source == .large, let h = head.humanPct {
+            parts.append(String(format: "人类 %.1f%%", h))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    var badge: some View {
+        if source == .large, let score = head.score {
+            Pill(text: head.grade.isEmpty ? "\(score)分" : "\(score)分 \(head.grade)",
+                 color: score >= 70 ? Color(red: 0.20, green: 0.78, blue: 0.35)
+                      : score >= 50 ? Color(red: 1.0, green: 0.58, blue: 0.0)
+                      : Color(red: 1.0, green: 0.23, blue: 0.19),
+                 fontSize: 11)
+        } else if let worst = data.risks.filter({ $0.level < 4 }).max(by: { $0.level < $1.level }) {
+            Pill(text: worst.text, color: worst.color, fontSize: 11)
+        } else if !head.typeLabel.isEmpty {
+            Pill(text: head.typeLabel,
+                 color: head.typeLabel == "家宽"
+                     ? Color(red: 0.20, green: 0.78, blue: 0.35)
+                     : Color(red: 1.0, green: 0.58, blue: 0.0),
+                 fontSize: 11)
+        }
     }
 }
