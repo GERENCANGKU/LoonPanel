@@ -258,13 +258,25 @@ struct HeaderView: View {
     var subtitle: String {
         var parts: [String] = []
         if !data.asn.isEmpty { parts.append(data.asn) }
-        if !showScoreBar {
-            let orgShort = data.org.split(separator: " ").first.map(String.init) ?? ""
-            if !orgShort.isEmpty { parts.append(orgShort) }
-        }
+        let orgName = Self.cleanOrg(data.org, limit: compact ? 14 : 22)
+        if !orgName.isEmpty { parts.append(orgName) }
         if !data.nativeLabel.isEmpty { parts.append(data.nativeLabel) }
         if !data.typeLabel.isEmpty { parts.append(data.typeLabel) }
         if let h = data.humanPct { parts.append(String(format: "人类 %.1f%%", h)) }
         return parts.joined(separator: " · ")
+    }
+    static func cleanOrg(_ raw: String, limit: Int) -> String {
+        var s = raw.trimmingCharacters(in: .whitespaces)
+        if s.hasPrefix("AS"), let sp = s.firstIndex(of: " "),
+           s[s.index(s.startIndex, offsetBy: 2)..<sp].allSatisfy({ $0.isNumber }) {
+            s = String(s[s.index(after: sp)...])
+        }
+        for suffix in [", Inc.", ", Inc", " Inc.", " LLC", ", LLC", " Ltd.", ", Ltd.",
+                       " Corporation", " Company", ", Co.", " GmbH", " B.V.", " Pte. Ltd."] {
+            if s.hasSuffix(suffix) { s = String(s.dropLast(suffix.count)) }
+        }
+        s = s.trimmingCharacters(in: CharacterSet(charactersIn: " ,."))
+        if s.count > limit { s = String(s.prefix(limit)) + "…" }
+        return s
     }
 }

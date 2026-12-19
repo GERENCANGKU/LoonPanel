@@ -176,6 +176,7 @@ enum Fetcher {
         async let nodeV6Task = plainIP("https://api64.ipify.org", v6: true)
         async let exitTask = trace("https://www.cloudflare.com/cdn-cgi/trace")
         async let fallbackTask = fallbackIP()
+        async let backupTask = json("https://ipinfo.io/json", timeout: 6)
 
         let main = await mainTask
         let report = await reportTask
@@ -183,6 +184,7 @@ enum Fetcher {
         let nodeV6 = await nodeV6Task
         let exit = await exitTask
         let fallback = await fallbackTask
+        let backup = await backupTask
 
         var fraud: Int? = nil
         if let m = main, let ip = m["ip"] as? String {
@@ -247,6 +249,17 @@ enum Fetcher {
                 if ip.contains(":") { data.nodeV6 = ip } else { data.nodeV4 = ip }
             }
             if data.countryCode.isEmpty, let loc = exit?["loc"] { data.countryCode = loc }
+        }
+        if let b = backup, (b["ip"] as? String) == data.ip || data.org.isEmpty {
+            if data.org.isEmpty, let org = b["org"] as? String, !org.isEmpty {
+                data.org = org
+                if data.asn.isEmpty, org.hasPrefix("AS"),
+                   let sp = org.firstIndex(of: " ") {
+                    data.asn = String(org[..<sp])
+                }
+            }
+            if data.countryCode.isEmpty { data.countryCode = b["country"] as? String ?? "" }
+            if data.city.isEmpty { data.city = b["city"] as? String ?? "" }
         }
         data.localV4 = locals.0
         data.localV6 = locals.1
