@@ -51,7 +51,7 @@ struct WidgetIPBadge: View {
             Image(systemName: v6 ? "6.circle.fill" : "4.circle.fill")
                 .font(.system(size: 9))
             Text(ip == nil ? (v6 ? "无 IPv6" : "—") : maskedIP(ip, mask: mask))
-                .font(.system(size: 10))
+                .font(.system(size: 11))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Spacer()
@@ -59,7 +59,7 @@ struct WidgetIPBadge: View {
         .foregroundColor(.white)
         .padding(.horizontal, 7)
         .frame(maxWidth: .infinity)
-        .frame(height: 17)
+        .frame(height: 18)
         .background(ip == nil ? Color.gray : Color(red: 0.20, green: 0.78, blue: 0.35))
         .clipShape(Capsule())
     }
@@ -79,9 +79,9 @@ struct WidgetRiskRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Pill(text: item.text, color: item.color, fontSize: 9, width: 64, height: 17)
+            Pill(text: item.text, color: item.color, fontSize: 10, width: 68, height: 18)
         }
-        .frame(height: 17)
+        .frame(height: 18)
     }
 }
 
@@ -94,64 +94,67 @@ struct WidgetServicePill: View {
                 Image(uiImage: brand)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 16, height: 16)
+                    .frame(width: 18, height: 18)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color.white.opacity(0.18))
-                        .frame(width: 16, height: 16)
+                        .frame(width: 18, height: 18)
                     Image(systemName: ServicePill(item: item).iconName)
                         .font(.system(size: 8, weight: .bold))
                         .foregroundColor(.white)
                 }
             }
             Text(item.name)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
                 .padding(.horizontal, 4)
-                .frame(width: 64, height: 18)
+                .frame(width: 72, height: 23)
                 .background(item.color)
                 .clipShape(Capsule())
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 18)
+        .frame(height: 23)
     }
 }
 
 struct MediumView: View {
     var data: PanelData
     var body: some View {
-        ScaledToFit(design: CGSize(width: 380, height: 176)) {
-            VStack(alignment: .leading, spacing: 2) {
+        GeometryReader { geo in
+            VStack(alignment: .leading, spacing: 4) {
                 MediumHeaderView(data: data, mask: Store.maskIP, compact: true)
+                Spacer(minLength: 2)
                 HStack(alignment: .top, spacing: 12) {
-                    VStack(spacing: 2) {
+                    VStack(spacing: 3) {
                         WidgetIPBadge(ip: data.localV4, v6: false, mask: Store.maskIP)
                         WidgetIPBadge(ip: data.localV6, v6: true, mask: Store.maskIP)
                     }
                     .frame(maxWidth: .infinity)
-                    VStack(spacing: 2) {
+                    VStack(spacing: 3) {
                         WidgetIPBadge(ip: data.nodeV4, v6: false, mask: Store.maskIP)
                         WidgetIPBadge(ip: data.nodeV6, v6: true, mask: Store.maskIP)
                     }
                     .frame(maxWidth: .infinity)
                 }
+                Spacer(minLength: 2)
                 HStack(alignment: .top, spacing: 14) {
                     let risks = data.risks.isEmpty ? RiskItem.placeholders : data.risks
-                    VStack(spacing: 1) {
+                    VStack(spacing: 2) {
                         ForEach(Array(risks.prefix(4))) { WidgetRiskRow(item: $0) }
                     }
                     .frame(maxWidth: .infinity)
-                    VStack(spacing: 1) {
+                    VStack(spacing: 2) {
                         ForEach(Array(risks.dropFirst(4))) { WidgetRiskRow(item: $0) }
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
             .padding(8)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
     }
 }
@@ -163,8 +166,8 @@ struct LargeView: View {
         // 使 6 行与 AI 9 行占同一内容高度，末行底部对齐、面板底部对齐。
         let titleHeight: CGFloat = 16
         let titleGap: CGFloat = 6
-        let rowHeight: CGFloat = 18
-        let aiSpacing: CGFloat = 2.5
+        let rowHeight: CGFloat = 23
+        let aiSpacing: CGFloat = 5
         let aiRows = max(1, data.ai.count)
         let streamRows = max(1, (data.stream.count + 1) / 2)
         let contentHeight = CGFloat(aiRows) * rowHeight
@@ -173,8 +176,8 @@ struct LargeView: View {
             ? (contentHeight - CGFloat(streamRows) * rowHeight) / CGFloat(streamRows - 1)
             : 0
         let panelHeight = 8 + titleHeight + titleGap + contentHeight + 8
-        return ScaledToFit(design: CGSize(width: 344, height: 332)) {
-            VStack(alignment: .leading, spacing: 6) {
+        return GeometryReader { geo in
+            VStack(alignment: .leading, spacing: 8) {
                 LargeHeaderView(data: data, mask: Store.maskIP, compact: true)
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: titleGap) {
@@ -191,7 +194,7 @@ struct LargeView: View {
                         .frame(height: contentHeight, alignment: .top)
                     }
                     .padding(8)
-                    .frame(width: 122, height: panelHeight, alignment: .topLeading)
+                    .frame(width: 132, height: panelHeight, alignment: .topLeading)
                     .background(Color(.secondarySystemBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
@@ -226,6 +229,7 @@ struct LargeView: View {
                 }
             }
             .padding(12)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
     }
 }
