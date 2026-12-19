@@ -5,7 +5,7 @@ struct Pill: View {
     var color: Color
     var fontSize: CGFloat = 11
     var width: CGFloat? = nil
-    var height: CGFloat = 20
+    var height: CGFloat = 22
     var body: some View {
         Text(text)
             .font(.system(size: fontSize, weight: .semibold))
@@ -35,7 +35,7 @@ struct RiskRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Pill(text: item.text, color: item.color, fontSize: 10, width: 74)
         }
-        .frame(height: 20)
+        .frame(height: 22)
     }
 }
 
@@ -66,12 +66,12 @@ struct ServicePill: View {
                 .minimumScaleFactor(0.55)
                 .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity)
-                .frame(height: 20)
+                .frame(height: 22)
                 .background(item.color)
                 .clipShape(Capsule())
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 20)
+        .frame(height: 22)
     }
     var iconKey: String {
         switch item.name {
@@ -504,7 +504,7 @@ struct ServiceGrid: View {
                     ForEach(0..<(columns - row.count), id: \.self) { _ in
                         Color.clear
                             .frame(maxWidth: .infinity)
-                            .frame(height: 20)
+                            .frame(height: 22)
                     }
                 }
             }

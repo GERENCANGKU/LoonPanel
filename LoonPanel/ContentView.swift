@@ -158,7 +158,7 @@ struct ContentView: View {
     func serviceColumns(_ data: PanelData) -> some View {
         // 照原大号：左右 flex 1:2，内面板 padding [6,8]、标题高 18、标题与内容 gap 8；
         // AI 9 行行距 7，流媒体 6 行行距拉开到与 AI 等高
-        let aiContent = CGFloat(max(1, data.ai.count)) * 20 + CGFloat(max(0, data.ai.count - 1)) * 7
+        let aiContent = CGFloat(max(1, data.ai.count)) * 22 + CGFloat(max(0, data.ai.count - 1)) * 7
         let height = 12 + 18 + 8 + aiContent
         return GeometryReader { geo in
             HStack(alignment: .top, spacing: 10) {
@@ -166,7 +166,7 @@ struct ContentView: View {
                              items: data.ai, columns: 1, rowSpacing: 7)
                     .frame(width: (geo.size.width - 10) / 3)
                 servicePanel(title: "流媒体", count: "\(data.streamOk)/\(data.stream.count) 可看",
-                             items: data.stream, columns: 2, rowSpacing: 23)
+                             items: data.stream, columns: 2, rowSpacing: 24.4)
                     .frame(width: (geo.size.width - 10) * 2 / 3)
             }
         }
