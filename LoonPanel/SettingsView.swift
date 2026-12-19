@@ -16,7 +16,7 @@ struct SettingsView: View {
                 }
                 Section("App 图标") {
                     iconRow(name: "默认", iconName: nil)
-                    iconRow(name: "生命", iconName: "AppIcon2")
+                    iconRow(name: "图标2", iconName: "AppIcon2")
                 }
                 Section("订阅流量") {
                     TextField("订阅 1 链接", text: $subURL1)
