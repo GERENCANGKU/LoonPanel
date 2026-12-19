@@ -3,6 +3,7 @@ import UIKit
 
 struct SettingsView: View {
     @State private var currentIcon: String? = UIApplication.shared.alternateIconName
+    @State private var iconError: String?
     @Binding var maskIP: Bool
     @Binding var subConfigs: [SubConfig]
     @Environment(\.dismiss) private var dismiss
@@ -20,6 +21,11 @@ struct SettingsView: View {
                 Section("App 图标") {
                     iconRow(name: "默认", iconName: nil)
                     iconRow(name: "图标2", iconName: "AppIcon2")
+                    if let iconError {
+                        Text(iconError)
+                            .font(.footnote)
+                            .foregroundColor(.red)
+                    }
                 }
                 ForEach(0..<4, id: \.self) { index in
                     Section("订阅 \(index + 1)") {
@@ -74,10 +80,19 @@ extension SettingsView {
     @ViewBuilder
     func iconRow(name: String, iconName: String?) -> some View {
         Button {
-            guard UIApplication.shared.supportsAlternateIcons,
-                  UIApplication.shared.alternateIconName != iconName else { return }
-            UIApplication.shared.setAlternateIconName(iconName) { _ in
-                currentIcon = UIApplication.shared.alternateIconName
+            guard UIApplication.shared.alternateIconName != iconName else { return }
+            guard UIApplication.shared.supportsAlternateIcons else {
+                iconError = "当前安装包不支持切换图标，请装最新版后重试。"
+                return
+            }
+            iconError = nil
+            UIApplication.shared.setAlternateIconName(iconName) { error in
+                DispatchQueue.main.async {
+                    currentIcon = UIApplication.shared.alternateIconName
+                    if let error {
+                        iconError = "切换失败：\(error.localizedDescription)"
+                    }
+                }
             }
         } label: {
             HStack {
