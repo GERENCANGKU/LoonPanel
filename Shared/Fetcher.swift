@@ -133,6 +133,50 @@ enum Fetcher {
         return current
     }
 
+    // 长按中号卡刷新：只更新中号头、双栈、风险八家
+    static func fetchMedium(previous: PanelData) async -> PanelData {
+        var current = previous
+        let (head, fraud, _) = await fetchHeader()
+        let oldRiskIP = current.mediumHead?.ip ?? current.ip
+        var riskIP = oldRiskIP
+        if let m = head.mediumHead, m.ip != "—", !m.ip.isEmpty {
+            if m.ip != oldRiskIP { current.risks = RiskItem.placeholders }
+            current.mediumHead = m
+            riskIP = m.ip
+        }
+        if let v = head.localV4 { current.localV4 = v }
+        if let v = head.localV6 { current.localV6 = v }
+        if let v = head.nodeV4 { current.nodeV4 = v }
+        if let v = head.nodeV6 { current.nodeV6 = v }
+        if riskIP != "—" && !riskIP.isEmpty {
+            let items = await checkRisk(ip: riskIP, fraud: fraud)
+            current.risks = mergeRisks(old: current.risks, new: items,
+                                       keepOld: riskIP == oldRiskIP)
+        }
+        current.updatedAt = Date()
+        Store.save(current)
+        return current
+    }
+
+    // 长按大号卡刷新：只更新大号头、AI、流媒体
+    static func fetchLarge(previous: PanelData) async -> PanelData {
+        var current = previous
+        async let headerTask = fetchHeader()
+        async let aiTask = checkAI()
+        let (head, _, exitLoc) = await headerTask
+        if let l = head.largeHead, l.ip != "—", !l.ip.isEmpty {
+            current.largeHead = l
+        }
+        async let streamTask = checkStream(exitLoc: exitLoc)
+        let ai = await aiTask
+        let stream = await streamTask
+        current.ai = mergeServices(old: current.ai, new: ai, keepOld: true)
+        current.stream = mergeServices(old: current.stream, new: stream, keepOld: true)
+        current.updatedAt = Date()
+        Store.save(current)
+        return current
+    }
+
     static func applyHeader(_ current: PanelData, _ head: PanelData) -> PanelData {
         var out = current
         if let m = head.mediumHead, m.ip != "—" { out.mediumHead = m }

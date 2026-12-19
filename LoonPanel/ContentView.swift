@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
 struct ContentView: View {
@@ -27,6 +28,14 @@ struct ContentView: View {
                         .padding(12)
                         .background(Color(.secondarySystemBackground))
                         .clipShape(RoundedRectangle(cornerRadius: 18))
+                        .contextMenu {
+                            Button {
+                                haptic()
+                                Task { await refreshMedium() }
+                            } label: {
+                                Label("刷新", systemImage: "arrow.clockwise")
+                            }
+                        }
                         // 第二卡（大号式）：大号头（评分条 + 风险行）+ 左 AI 单列、右流媒体双列
                         VStack(alignment: .leading, spacing: 8) {
                             LargeHeaderView(data: data, mask: maskIP)
@@ -35,6 +44,14 @@ struct ContentView: View {
                         .padding(14)
                         .background(Color(.secondarySystemBackground))
                         .clipShape(RoundedRectangle(cornerRadius: 18))
+                        .contextMenu {
+                            Button {
+                                haptic()
+                                Task { await refreshLarge() }
+                            } label: {
+                                Label("刷新", systemImage: "arrow.clockwise")
+                            }
+                        }
                     } else {
                         Text(loading ? "检测中…" : "暂无数据，下拉刷新")
                             .foregroundColor(.secondary)
@@ -256,6 +273,14 @@ struct ContentView: View {
                            startPoint: .topLeading, endPoint: .bottomTrailing)
         )
         .clipShape(RoundedRectangle(cornerRadius: 16))
+        .contextMenu {
+            Button {
+                haptic()
+                Task { await refreshSubs() }
+            } label: {
+                Label("刷新", systemImage: "arrow.clockwise")
+            }
+        }
     }
 
     var subFourLayout: some View {
@@ -343,6 +368,26 @@ struct ContentView: View {
         let f = DateFormatter()
         f.dateFormat = "MM-dd HH:mm"
         return f.string(from: date)
+    }
+
+    func haptic() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    func refreshMedium() async {
+        guard let current = data, !loading else { return }
+        loading = true
+        data = await Fetcher.fetchMedium(previous: current)
+        WidgetCenter.shared.reloadAllTimelines()
+        loading = false
+    }
+
+    func refreshLarge() async {
+        guard let current = data, !loading else { return }
+        loading = true
+        data = await Fetcher.fetchLarge(previous: current)
+        WidgetCenter.shared.reloadAllTimelines()
+        loading = false
     }
 
     func refresh() async {
