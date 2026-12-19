@@ -66,10 +66,68 @@ struct IPBadge: View {
     }
 }
 
+struct ScoreBarView: View {
+    var score: Int
+    var grade: String
+    static let segments: [(width: CGFloat, color: Color, label: String)] = [
+        (30, Color(red: 1.00, green: 0.41, blue: 0.38), "D"),
+        (20, Color(red: 1.00, green: 0.62, blue: 0.27), "C30"),
+        (20, Color(red: 1.00, green: 0.80, blue: 0.20), "B50"),
+        (15, Color(red: 0.48, green: 0.84, blue: 0.48), "A70"),
+        (15, Color(red: 0.18, green: 0.71, blue: 0.40), "A+85"),
+    ]
+    var badgeColor: Color {
+        if score >= 85 { return Color(red: 0.20, green: 0.78, blue: 0.35) }
+        if score >= 70 { return Color(red: 0.19, green: 0.82, blue: 0.35) }
+        if score >= 55 { return Color(red: 1.00, green: 0.58, blue: 0.00) }
+        if score >= 40 { return Color(red: 1.00, green: 0.42, blue: 0.00) }
+        return Color(red: 1.00, green: 0.23, blue: 0.19)
+    }
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let pos = w * CGFloat(min(100, max(0, score))) / 100
+            let badgeW: CGFloat = 68
+            let badgeX = min(max(pos, badgeW / 2), max(badgeW / 2, w - badgeW / 2))
+            VStack(alignment: .leading, spacing: 1) {
+                ZStack(alignment: .topLeading) {
+                    Pill(text: "\(score)分 \(grade)", color: badgeColor, fontSize: 11)
+                        .frame(width: badgeW)
+                        .offset(x: badgeX - badgeW / 2)
+                    Text("▼")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(badgeColor)
+                        .offset(x: pos - 5, y: 17)
+                }
+                .frame(height: 27)
+                HStack(spacing: 2) {
+                    ForEach(Array(Self.segments.enumerated()), id: \.offset) { _, seg in
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(seg.color)
+                            .frame(width: max(4, (w - 8) * seg.width / 100), height: 6)
+                    }
+                }
+                HStack(spacing: 2) {
+                    ForEach(Array(Self.segments.enumerated()), id: \.offset) { _, seg in
+                        Text(seg.label)
+                            .font(.system(size: 9))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(width: max(4, (w - 8) * seg.width / 100), alignment: .leading)
+                    }
+                }
+            }
+        }
+        .frame(height: 48)
+    }
+}
+
 struct HeaderView: View {
     var data: PanelData
     var mask: Bool
     var compact: Bool = false
+    var showScoreBar: Bool = false
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
@@ -82,18 +140,32 @@ struct HeaderView: View {
                     .font(.system(size: 10))
                     .foregroundColor(.secondary)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(maskedIP(data.ip, mask: mask))
-                    .font(.system(size: compact ? 17 : 22, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Spacer()
-                if let score = data.score {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(maskedIP(data.ip, mask: mask))
+                        .font(.system(size: compact ? 17 : 22, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    if !data.riskLine.isEmpty && (!compact || showScoreBar) {
+                        Text(data.riskLine)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(Color(red: 1.0, green: 0.58, blue: 0.0))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if showScoreBar, let score = data.score {
+                    ScoreBarView(score: score, grade: data.grade)
+                        .frame(maxWidth: .infinity)
+                } else if let score = data.score {
                     Pill(text: "\(score)分 \(data.grade)",
                          color: score >= 70 ? Color(red: 0.20, green: 0.78, blue: 0.35)
                               : score >= 50 ? Color(red: 1.0, green: 0.58, blue: 0.0)
@@ -101,18 +173,15 @@ struct HeaderView: View {
                          fontSize: 11)
                 }
             }
-            if !data.riskLine.isEmpty && !compact {
-                Text(data.riskLine)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(Color(red: 1.0, green: 0.58, blue: 0.0))
-            }
         }
     }
     var subtitle: String {
         var parts: [String] = []
         if !data.asn.isEmpty { parts.append(data.asn) }
-        let orgShort = data.org.split(separator: " ").first.map(String.init) ?? ""
-        if !orgShort.isEmpty { parts.append(orgShort) }
+        if !showScoreBar {
+            let orgShort = data.org.split(separator: " ").first.map(String.init) ?? ""
+            if !orgShort.isEmpty { parts.append(orgShort) }
+        }
         if !data.nativeLabel.isEmpty { parts.append(data.nativeLabel) }
         if !data.typeLabel.isEmpty { parts.append(data.typeLabel) }
         if let h = data.humanPct { parts.append(String(format: "人类 %.1f%%", h)) }

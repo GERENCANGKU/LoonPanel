@@ -60,7 +60,7 @@ struct LargeView: View {
     var data: PanelData
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HeaderView(data: data, mask: Store.maskIP, compact: true)
+            HeaderView(data: data, mask: Store.maskIP, compact: true, showScoreBar: true)
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {

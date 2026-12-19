@@ -15,7 +15,10 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let data = data {
-                        HeaderView(data: data, mask: maskIP)
+                        HeaderView(data: data, mask: maskIP, showScoreBar: true)
+                            .padding(10)
+                            .background(Color(.secondarySystemBackground))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
                         ipSection(data)
                         riskSection(data)
                         serviceSection(title: "AI 检测", count: "\(data.aiOk)/\(data.ai.count) 可用",
