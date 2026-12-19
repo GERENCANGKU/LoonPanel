@@ -59,24 +59,37 @@ struct ContentView: View {
     }
 
     func ipSection(_ data: PanelData) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(spacing: 5) {
-                IPBadge(ip: data.localV4, v6: false, mask: maskIP)
-                IPBadge(ip: data.localV6, v6: true, mask: maskIP)
-            }
-            VStack(spacing: 5) {
-                IPBadge(ip: data.nodeV4, v6: false, mask: maskIP)
-                IPBadge(ip: data.nodeV6, v6: true, mask: maskIP)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("双栈")
+                .font(.system(size: 13, weight: .semibold))
+            HStack(alignment: .top, spacing: 12) {
+                VStack(spacing: 5) {
+                    IPBadge(ip: data.localV4, v6: false, mask: maskIP)
+                    IPBadge(ip: data.localV6, v6: true, mask: maskIP)
+                }
+                VStack(spacing: 5) {
+                    IPBadge(ip: data.nodeV4, v6: false, mask: maskIP)
+                    IPBadge(ip: data.nodeV6, v6: true, mask: maskIP)
+                }
             }
         }
+        .padding(10)
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     func riskSection(_ data: PanelData) -> some View {
         let risks = data.risks.isEmpty ? RiskItem.placeholders : data.risks
-        VStack(alignment: .leading, spacing: 6) {
-            Text("风险检测")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.secondary)
+        let worst = risks.filter { $0.level < 4 }.max { $0.level < $1.level }
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("风险检测")
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer()
+                if let worst = worst {
+                    Pill(text: "最严重 \(worst.name) \(worst.text)", color: worst.color, fontSize: 10)
+                }
+            }
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 4) {
                     ForEach(Array(risks.prefix(4))) { RiskRow(item: $0) }
@@ -86,6 +99,9 @@ struct ContentView: View {
                 }
             }
         }
+        .padding(10)
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     func serviceSection(title: String, count: String, items: [ServiceItem], columns: Int) -> some View {
