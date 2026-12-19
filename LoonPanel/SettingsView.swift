@@ -7,6 +7,10 @@ struct SettingsView: View {
     @Binding var subConfigs: [SubConfig]
     @Environment(\.dismiss) private var dismiss
 
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-"
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -41,6 +45,14 @@ struct SettingsView: View {
                     Text("检测流量由 Loon 插件按所选策略组转发，换节点后下拉刷新即可。")
                         .font(.footnote)
                         .foregroundColor(.secondary)
+                }
+                Section {
+                    HStack {
+                        Text("版本")
+                        Spacer()
+                        Text(appVersion)
+                            .foregroundColor(.secondary)
+                    }
                 }
             }
             .navigationTitle("设置")
