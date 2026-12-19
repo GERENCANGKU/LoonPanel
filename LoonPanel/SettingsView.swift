@@ -5,6 +5,9 @@ struct SettingsView: View {
     @State private var currentIcon: String? = UIApplication.shared.alternateIconName
     @State private var iconError: String?
     @State private var saveStatus: String?
+    @AppStorage("mediumAutoMin", store: Store.defaults) private var mediumAutoMin = 10
+    @AppStorage("largeAutoMin", store: Store.defaults) private var largeAutoMin = 10
+    @AppStorage("subAutoMin", store: Store.defaults) private var subAutoMin = 60
     @Binding var maskIP: Bool
     @Binding var subConfigs: [SubConfig]
     @Environment(\.dismiss) private var dismiss
@@ -18,6 +21,11 @@ struct SettingsView: View {
             Form {
                 Section("显示") {
                     Toggle("遮住 IP 中间段", isOn: $maskIP)
+                }
+                Section("自动刷新（App 前台时）") {
+                    intervalPicker("中号卡", selection: $mediumAutoMin)
+                    intervalPicker("大号卡", selection: $largeAutoMin)
+                    intervalPicker("订阅流量", selection: $subAutoMin)
                 }
                 Section("App 图标") {
                     iconRow(name: "默认", iconName: nil)
@@ -100,6 +108,15 @@ struct SettingsView: View {
 }
 
 extension SettingsView {
+    func intervalPicker(_ title: String, selection: Binding<Int>) -> some View {
+        Picker(title, selection: selection) {
+            Text("关闭").tag(0)
+            ForEach([1, 3, 5, 10, 15, 30, 60, 120], id: \.self) { m in
+                Text("\(m) 分钟").tag(m)
+            }
+        }
+    }
+
     @ViewBuilder
     func iconRow(name: String, iconName: String?) -> some View {
         Button {

@@ -11,6 +11,10 @@ struct ContentView: View {
     @State private var subsLoading = false
     @State private var showSettings = false
     @AppStorage("maskIP", store: Store.defaults) private var maskIP = true
+    @AppStorage("mediumAutoMin", store: Store.defaults) private var mediumAutoMin = 10
+    @AppStorage("largeAutoMin", store: Store.defaults) private var largeAutoMin = 10
+    @AppStorage("subAutoMin", store: Store.defaults) private var subAutoMin = 60
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -73,6 +77,9 @@ struct ContentView: View {
                 SettingsView(maskIP: $maskIP, subConfigs: $subConfigs)
             }
             .task { await refresh() }
+            .task(id: mediumAutoMin) { await autoRefresh(minutes: mediumAutoMin) { await refreshMedium() } }
+            .task(id: largeAutoMin) { await autoRefresh(minutes: largeAutoMin) { await refreshLarge() } }
+            .task(id: subAutoMin) { await autoRefresh(minutes: subAutoMin) { await refreshSubs() } }
         }
     }
 
@@ -368,6 +375,15 @@ struct ContentView: View {
         let f = DateFormatter()
         f.dateFormat = "MM-dd HH:mm"
         return f.string(from: date)
+    }
+
+    func autoRefresh(minutes: Int, action: @escaping () async -> Void) async {
+        guard minutes > 0 else { return }
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: UInt64(minutes) * 60 * 1_000_000_000)
+            if Task.isCancelled { return }
+            if scenePhase == .active { await action() }
+        }
     }
 
     func haptic() {
