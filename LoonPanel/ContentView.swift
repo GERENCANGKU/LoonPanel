@@ -63,6 +63,11 @@ struct ContentView: View {
                 SettingsView(maskIP: $maskIP, subConfigs: $subConfigs)
             }
             .task { await refresh() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active {
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+            }
             .task(id: mediumAutoMin) { await autoRefresh(minutes: mediumAutoMin) { await refreshMedium() } }
             .task(id: largeAutoMin) { await autoRefresh(minutes: largeAutoMin) { await refreshLarge() } }
             .task(id: subAutoMin) { await autoRefresh(minutes: subAutoMin) { await refreshSubs() } }

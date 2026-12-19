@@ -16,43 +16,142 @@ struct Provider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<PanelEntry>) -> Void) {
         Task {
             let cached = Store.load()
-            let stale = cached == nil || Date().timeIntervalSince(cached!.updatedAt) > 1800
+            let stale = cached == nil || Date().timeIntervalSince(cached!.updatedAt) > 300
             let data = stale ? await Fetcher.fetchAll(previous: cached) : cached
-            let next = Date().addingTimeInterval(1800)
+            let next = Date().addingTimeInterval(900)
             completion(Timeline(entries: [PanelEntry(date: Date(), data: data)], policy: .after(next)))
         }
+    }
+}
+
+// 按设计尺寸排版，再用 GeometryReader 等比缩放塞进组件实际尺寸，
+// 保证任何机型上全部内容完整显示、不截断。
+struct ScaledToFit<Content: View>: View {
+    var design: CGSize
+    @ViewBuilder var content: Content
+    var body: some View {
+        GeometryReader { geo in
+            let scale = min(geo.size.width / design.width,
+                            geo.size.height / design.height)
+            content
+                .frame(width: design.width, height: design.height)
+                .scaleEffect(scale)
+                .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+}
+
+// 小组件专用紧凑行：比 App 里矮一截，先把自然高度压进组件高度，缩放只做兜底。
+struct WidgetIPBadge: View {
+    var ip: String?
+    var v6: Bool
+    var mask: Bool
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: v6 ? "6.circle.fill" : "4.circle.fill")
+                .font(.system(size: 9))
+            Text(ip == nil ? (v6 ? "无 IPv6" : "—") : maskedIP(ip, mask: mask))
+                .font(.system(size: 10))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Spacer()
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 7)
+        .frame(maxWidth: .infinity)
+        .frame(height: 17)
+        .background(ip == nil ? Color.gray : Color(red: 0.20, green: 0.78, blue: 0.35))
+        .clipShape(Capsule())
+    }
+}
+
+struct WidgetRiskRow: View {
+    var item: RiskItem
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: item.level == 0 ? "checkmark.shield.fill"
+                  : item.level == 3 ? "xmark.shield.fill"
+                  : item.level == 4 ? "shield.fill" : "exclamationmark.shield.fill")
+                .font(.system(size: 10))
+                .foregroundColor(item.color)
+            Text(item.name)
+                .font(.system(size: 11, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Pill(text: item.text, color: item.color, fontSize: 9, width: 64, height: 17)
+        }
+        .frame(height: 17)
+    }
+}
+
+struct WidgetServicePill: View {
+    var item: ServiceItem
+    var body: some View {
+        HStack(spacing: 4) {
+            // 复用 ServicePill 的图标映射，只缩小尺寸
+            if let brand = BrandIcons.image(for: ServicePill(item: item).iconKey) {
+                Image(uiImage: brand)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 16, height: 16)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.white.opacity(0.18))
+                        .frame(width: 16, height: 16)
+                    Image(systemName: ServicePill(item: item).iconName)
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundColor(.white)
+                }
+            }
+            Text(item.name)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundColor(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
+                .padding(.horizontal, 4)
+                .frame(width: 64, height: 18)
+                .background(item.color)
+                .clipShape(Capsule())
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 18)
     }
 }
 
 struct MediumView: View {
     var data: PanelData
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            MediumHeaderView(data: data, mask: Store.maskIP, compact: true)
-            HStack(alignment: .top, spacing: 12) {
-                VStack(spacing: 2) {
-                    IPBadge(ip: data.localV4, v6: false, mask: Store.maskIP)
-                    IPBadge(ip: data.localV6, v6: true, mask: Store.maskIP)
+        ScaledToFit(design: CGSize(width: 380, height: 176)) {
+            VStack(alignment: .leading, spacing: 2) {
+                MediumHeaderView(data: data, mask: Store.maskIP, compact: true)
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(spacing: 2) {
+                        WidgetIPBadge(ip: data.localV4, v6: false, mask: Store.maskIP)
+                        WidgetIPBadge(ip: data.localV6, v6: true, mask: Store.maskIP)
+                    }
+                    .frame(maxWidth: .infinity)
+                    VStack(spacing: 2) {
+                        WidgetIPBadge(ip: data.nodeV4, v6: false, mask: Store.maskIP)
+                        WidgetIPBadge(ip: data.nodeV6, v6: true, mask: Store.maskIP)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
-                VStack(spacing: 2) {
-                    IPBadge(ip: data.nodeV4, v6: false, mask: Store.maskIP)
-                    IPBadge(ip: data.nodeV6, v6: true, mask: Store.maskIP)
+                HStack(alignment: .top, spacing: 14) {
+                    let risks = data.risks.isEmpty ? RiskItem.placeholders : data.risks
+                    VStack(spacing: 1) {
+                        ForEach(Array(risks.prefix(4))) { WidgetRiskRow(item: $0) }
+                    }
+                    .frame(maxWidth: .infinity)
+                    VStack(spacing: 1) {
+                        ForEach(Array(risks.dropFirst(4))) { WidgetRiskRow(item: $0) }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
             }
-            HStack(alignment: .top, spacing: 14) {
-                let risks = data.risks.isEmpty ? RiskItem.placeholders : data.risks
-                VStack(spacing: 1) {
-                    ForEach(Array(risks.prefix(4))) { RiskRow(item: $0) }
-                }
-                .frame(maxWidth: .infinity)
-                VStack(spacing: 1) {
-                    ForEach(Array(risks.dropFirst(4))) { RiskRow(item: $0) }
-                }
-                .frame(maxWidth: .infinity)
-            }
-            Spacer(minLength: 0)
+            .padding(8)
         }
     }
 }
@@ -60,38 +159,51 @@ struct MediumView: View {
 struct LargeView: View {
     var data: PanelData
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            LargeHeaderView(data: data, mask: Store.maskIP, compact: true)
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("AI 检测").font(.system(size: 12, weight: .semibold))
-                        Spacer()
-                        Text("\(data.aiOk)/\(data.ai.count)")
-                            .font(.system(size: 10)).foregroundColor(.secondary)
+        ScaledToFit(design: CGSize(width: 344, height: 332)) {
+            VStack(alignment: .leading, spacing: 6) {
+                LargeHeaderView(data: data, mask: Store.maskIP, compact: true)
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text("AI 检测").font(.system(size: 12, weight: .semibold))
+                            Spacer()
+                            Text("\(data.aiOk)/\(data.ai.count)")
+                                .font(.system(size: 10)).foregroundColor(.secondary)
+                        }
+                        ForEach(data.ai) { WidgetServicePill(item: $0) }
                     }
-                    ForEach(data.ai) { ServicePill(item: $0) }
-                }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(8)
-                .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .frame(width: 106, alignment: .topLeading)
+                    .padding(8)
+                    .background(Color(.secondarySystemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
 
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("流媒体").font(.system(size: 12, weight: .semibold))
-                        Spacer()
-                        Text("\(data.streamOk)/\(data.stream.count)")
-                            .font(.system(size: 10)).foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text("流媒体").font(.system(size: 12, weight: .semibold))
+                            Spacer()
+                            Text("\(data.streamOk)/\(data.stream.count)")
+                                .font(.system(size: 10)).foregroundColor(.secondary)
+                        }
+                        VStack(spacing: 4) {
+                            ForEach(Array(stride(from: 0, to: data.stream.count, by: 2)), id: \.self) { i in
+                                HStack(spacing: 5) {
+                                    WidgetServicePill(item: data.stream[i])
+                                    if i + 1 < data.stream.count {
+                                        WidgetServicePill(item: data.stream[i + 1])
+                                    } else {
+                                        Color.clear.frame(maxWidth: .infinity).frame(height: 18)
+                                    }
+                                }
+                            }
+                        }
                     }
-                    ServiceGrid(items: data.stream, columns: 2, spacing: 5)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .padding(8)
+                    .background(Color(.secondarySystemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(8)
-                .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
-            Spacer(minLength: 0)
+            .padding(12)
         }
     }
 }
@@ -111,9 +223,9 @@ struct LoonPanelWidgetView: View {
                 Text("打开 App 刷新")
                     .font(.system(size: 13))
                     .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(family == .systemLarge ? 12 : 8)
         .containerBackground(.background, for: .widget)
     }
 }

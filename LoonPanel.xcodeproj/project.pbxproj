@@ -257,7 +257,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "PB=/usr/libexec/PlistBuddy\nPLIST=\"$TARGET_BUILD_DIR/$WRAPPER_NAME/Info.plist\"\nSRC=\"$SRCROOT/LoonPanel/Assets.xcassets/AppIcon2.appiconset\"\nDST=\"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\ncp \"$SRC/AppIcon2-iphone-60x60@2x.png\" \"$DST/AppIcon2-60x60@2x.png\"\ncp \"$SRC/AppIcon2-iphone-60x60@3x.png\" \"$DST/AppIcon2-60x60@3x.png\"\ncp \"$SRC/AppIcon2-ipad-76x76@2x.png\" \"$DST/AppIcon2-76x76@2x~ipad.png\"\ncp \"$SRC/AppIcon2-ipad-83.5x83.5@2x.png\" \"$DST/AppIcon2-83.5x83.5@2x~ipad.png\"\nfor KEY in CFBundleIcons \"CFBundleIcons~ipad\"; do\n  if $PB -c \"Print :$KEY:CFBundleAlternateIcons:AppIcon2\" \"$PLIST\" >/dev/null 2>&1; then\n    $PB -c \"Delete :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles\" \"$PLIST\" 2>/dev/null || true\n    $PB -c \"Add :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles array\" \"$PLIST\"\n    $PB -c \"Add :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles:0 string AppIcon2-60x60\" \"$PLIST\"\n    $PB -c \"Add :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles:1 string AppIcon2-76x76\" \"$PLIST\"\n  fi\ndone\n";
+			shellScript = "PB=/usr/libexec/PlistBuddy\nPLIST=\"$TARGET_BUILD_DIR/$WRAPPER_NAME/Info.plist\"\nSRC=\"$SRCROOT/LoonPanel/Assets.xcassets/AppIcon2.appiconset\"\nDST=\"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\ncp \"$SRC/AppIcon2-iphone-60x60@2x.png\" \"$DST/AppIcon2-60x60@2x.png\"\ncp \"$SRC/AppIcon2-iphone-29x29@2x.png\" \"$DST/AppIcon2-29x29@2x.png\"\ncp \"$SRC/AppIcon2-iphone-29x29@3x.png\" \"$DST/AppIcon2-29x29@3x.png\"\ncp \"$SRC/AppIcon2-iphone-40x40@2x.png\" \"$DST/AppIcon2-40x40@2x.png\"\ncp \"$SRC/AppIcon2-iphone-40x40@3x.png\" \"$DST/AppIcon2-40x40@3x.png\"\ncp \"$SRC/AppIcon2-ipad-76x76@1x.png\" \"$DST/AppIcon2-76x76.png\"\ncp \"$SRC/AppIcon2-iphone-60x60@3x.png\" \"$DST/AppIcon2-60x60@3x.png\"\ncp \"$SRC/AppIcon2-ipad-76x76@2x.png\" \"$DST/AppIcon2-76x76@2x~ipad.png\"\ncp \"$SRC/AppIcon2-ipad-83.5x83.5@2x.png\" \"$DST/AppIcon2-83.5x83.5@2x~ipad.png\"\nfor KEY in CFBundleIcons \"CFBundleIcons~ipad\"; do\n  if $PB -c \"Print :$KEY:CFBundleAlternateIcons:AppIcon2\" \"$PLIST\" >/dev/null 2>&1; then\n    $PB -c \"Delete :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles\" \"$PLIST\" 2>/dev/null || true\n    $PB -c \"Add :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles array\" \"$PLIST\"\n    $PB -c \"Add :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles:0 string AppIcon2-60x60\" \"$PLIST\"\n    $PB -c \"Add :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles:1 string AppIcon2-76x76\" \"$PLIST\"\n    $PB -c \"Add :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles:2 string AppIcon2-40x40\" \"$PLIST\"\n    $PB -c \"Add :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles:3 string AppIcon2-29x29\" \"$PLIST\"\n    $PB -c \"Add :$KEY:CFBundleAlternateIcons:AppIcon2:CFBundleIconFiles:4 string AppIcon2-83.5x83.5\" \"$PLIST\"\n  fi\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -353,11 +353,11 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = LoonPanel/LoonPanel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanel/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.0.22;
+				MARKETING_VERSION = 0.0.23;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -376,11 +376,11 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = LoonPanel/LoonPanel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanel/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.0.22;
+				MARKETING_VERSION = 0.0.23;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -394,11 +394,11 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = LoonPanelWidget/LoonPanelWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanelWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.0.22;
+				MARKETING_VERSION = 0.0.23;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel.LoonPanelWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -413,11 +413,11 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = LoonPanelWidget/LoonPanelWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanelWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.0.22;
+				MARKETING_VERSION = 0.0.23;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel.LoonPanelWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

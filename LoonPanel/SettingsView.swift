@@ -79,6 +79,9 @@ struct SettingsView: View {
                     Text("当前图标：\(currentIcon == nil ? "默认" : (currentIcon ?? "")) · 支持切换：\(UIApplication.shared.supportsAlternateIcons ? "是" : "否")")
                         .font(.footnote)
                         .foregroundColor(.secondary)
+                    Text(iconDiagnostics)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                 }
                 ForEach(0..<4, id: \.self) { index in
                     Section("订阅 \(index + 1)") {
@@ -152,6 +155,17 @@ struct SettingsView: View {
 }
 
 extension SettingsView {
+    // 运行时诊断：签名工具若改了 Bundle ID 或删了备选图标声明/文件，这里能直接看出来
+    var iconDiagnostics: String {
+        let bundleID = Bundle.main.bundleIdentifier ?? "无"
+        let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any]
+        let alternate = icons?["CFBundleAlternateIcons"] as? [String: Any]
+        let declared = alternate?["AppIcon2"] != nil
+        let fileExists = Bundle.main.path(forResource: "AppIcon2-60x60@3x", ofType: "png") != nil
+            || Bundle.main.path(forResource: "AppIcon2-60x60@2x", ofType: "png") != nil
+        return "诊断：Bundle ID \(bundleID) · 备选图标声明\(declared ? "有" : "无") · 图标文件\(fileExists ? "有" : "无")"
+    }
+
     func intervalPicker(_ title: String, selection: Binding<Int>) -> some View {
         Picker(title, selection: selection) {
             Text("关闭").tag(0)
@@ -178,12 +192,23 @@ extension SettingsView {
             iconHint = nil
             UIApplication.shared.setAlternateIconName(iconName) { error in
                 DispatchQueue.main.async {
-                    currentIcon = UIApplication.shared.alternateIconName
                     if let error {
+                        currentIcon = UIApplication.shared.alternateIconName
                         let ns = error as NSError
                         iconError = "切换失败（\(ns.domain) \(ns.code)）：\(error.localizedDescription)"
-                    } else {
-                        iconHint = "已切换到\(name)，回桌面查看。"
+                        return
+                    }
+                    // 回调报成功不等于已生效，延迟重读 alternateIconName 核对真实结果
+                    iconHint = "正在切换到\(name)…"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        currentIcon = UIApplication.shared.alternateIconName
+                        if currentIcon == iconName {
+                            iconError = nil
+                            iconHint = "已切换到\(name)，回桌面查看。"
+                        } else {
+                            iconHint = nil
+                            iconError = "系统没有生效，当前仍是\(currentIcon == nil ? "默认图标" : (currentIcon ?? ""))。\(iconDiagnostics)"
+                        }
                     }
                 }
             }

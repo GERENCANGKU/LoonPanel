@@ -38,7 +38,39 @@
 				<key>CFBundleIconFiles</key>
 				<array>
 					<string>AppIcon2-60x60</string>
+					<string>AppIcon2-40x40</string>
+					<string>AppIcon2-29x29</string>
 					<string>AppIcon2-76x76</string>
+					<string>AppIcon2-83.5x83.5</string>
+				</array>
+				<key>CFBundleIconName</key>
+				<string>AppIcon2</string>
+			</dict>
+		</dict>
+	</dict>
+	<key>CFBundleIcons~ipad</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>AppIcon60x60</string>
+				<string>AppIcon76x76</string>
+			</array>
+			<key>CFBundleIconName</key>
+			<string>AppIcon</string>
+		</dict>
+		<key>CFBundleAlternateIcons</key>
+		<dict>
+			<key>AppIcon2</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIcon2-76x76</string>
+					<string>AppIcon2-83.5x83.5</string>
+					<string>AppIcon2-60x60</string>
+					<string>AppIcon2-40x40</string>
+					<string>AppIcon2-29x29</string>
 				</array>
 				<key>CFBundleIconName</key>
 				<string>AppIcon2</string>

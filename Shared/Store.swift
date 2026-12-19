@@ -34,6 +34,7 @@ enum Store {
     static func save(_ data: PanelData) {
         if let raw = try? JSONEncoder().encode(data) {
             defaults.set(raw, forKey: "panelData")
+            defaults.synchronize()
         }
     }
     static func load() -> PanelData? {
