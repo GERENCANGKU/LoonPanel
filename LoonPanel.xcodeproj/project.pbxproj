@@ -157,7 +157,6 @@
 				000000000000000000000025 /* Sources */,
 				000000000000000000000027 /* Frameworks */,
 				000000000000000000000026 /* Resources */,
-				000000000000000000000047 /* Alternate Icon Files */,
 				000000000000000000000028 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -353,11 +352,11 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = LoonPanel/LoonPanel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanel/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.0.23;
+				MARKETING_VERSION = 0.0.24;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -376,11 +375,11 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = LoonPanel/LoonPanel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanel/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.0.23;
+				MARKETING_VERSION = 0.0.24;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -394,11 +393,11 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = LoonPanelWidget/LoonPanelWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanelWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.0.23;
+				MARKETING_VERSION = 0.0.24;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel.LoonPanelWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -413,11 +412,11 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = LoonPanelWidget/LoonPanelWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LoonPanelWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.0.23;
+				MARKETING_VERSION = 0.0.24;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.LoonPanel.LoonPanelWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

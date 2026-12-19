@@ -159,46 +159,68 @@ struct MediumView: View {
 struct LargeView: View {
     var data: PanelData
     var body: some View {
-        ScaledToFit(design: CGSize(width: 344, height: 332)) {
+        // 两栏等高对齐：标题同高、首行同高，流媒体行距拉开，
+        // 使 6 行与 AI 9 行占同一内容高度，末行底部对齐、面板底部对齐。
+        let titleHeight: CGFloat = 16
+        let titleGap: CGFloat = 6
+        let rowHeight: CGFloat = 18
+        let aiSpacing: CGFloat = 2.5
+        let aiRows = max(1, data.ai.count)
+        let streamRows = max(1, (data.stream.count + 1) / 2)
+        let contentHeight = CGFloat(aiRows) * rowHeight
+            + CGFloat(aiRows - 1) * aiSpacing
+        let streamSpacing = streamRows > 1
+            ? (contentHeight - CGFloat(streamRows) * rowHeight) / CGFloat(streamRows - 1)
+            : 0
+        let panelHeight = 8 + titleHeight + titleGap + contentHeight + 8
+        return ScaledToFit(design: CGSize(width: 344, height: 332)) {
             VStack(alignment: .leading, spacing: 6) {
                 LargeHeaderView(data: data, mask: Store.maskIP, compact: true)
                 HStack(alignment: .top, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: titleGap) {
                         HStack {
                             Text("AI 检测").font(.system(size: 12, weight: .semibold))
                             Spacer()
                             Text("\(data.aiOk)/\(data.ai.count)")
                                 .font(.system(size: 10)).foregroundColor(.secondary)
                         }
-                        ForEach(data.ai) { WidgetServicePill(item: $0) }
+                        .frame(height: titleHeight)
+                        VStack(spacing: aiSpacing) {
+                            ForEach(data.ai) { WidgetServicePill(item: $0) }
+                        }
+                        .frame(height: contentHeight, alignment: .top)
                     }
-                    .frame(width: 106, alignment: .topLeading)
                     .padding(8)
+                    .frame(width: 122, height: panelHeight, alignment: .topLeading)
                     .background(Color(.secondarySystemBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: titleGap) {
                         HStack {
                             Text("流媒体").font(.system(size: 12, weight: .semibold))
                             Spacer()
                             Text("\(data.streamOk)/\(data.stream.count)")
                                 .font(.system(size: 10)).foregroundColor(.secondary)
                         }
-                        VStack(spacing: 4) {
+                        .frame(height: titleHeight)
+                        VStack(spacing: streamSpacing) {
                             ForEach(Array(stride(from: 0, to: data.stream.count, by: 2)), id: \.self) { i in
                                 HStack(spacing: 5) {
                                     WidgetServicePill(item: data.stream[i])
                                     if i + 1 < data.stream.count {
                                         WidgetServicePill(item: data.stream[i + 1])
                                     } else {
-                                        Color.clear.frame(maxWidth: .infinity).frame(height: 18)
+                                        Color.clear.frame(maxWidth: .infinity).frame(height: rowHeight)
                                     }
                                 }
+                                .frame(height: rowHeight)
                             }
                         }
+                        .frame(height: contentHeight, alignment: .top)
                     }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
                     .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .frame(height: panelHeight, alignment: .topLeading)
                     .background(Color(.secondarySystemBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
