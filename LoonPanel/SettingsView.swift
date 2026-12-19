@@ -1,6 +1,8 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
+    @State private var currentIcon: String? = UIApplication.shared.alternateIconName
     @Binding var maskIP: Bool
     @Binding var subURL1: String
     @Binding var subURL2: String
@@ -11,6 +13,10 @@ struct SettingsView: View {
             Form {
                 Section("显示") {
                     Toggle("遮住 IP 中间段", isOn: $maskIP)
+                }
+                Section("App 图标") {
+                    iconRow(name: "默认", iconName: nil)
+                    iconRow(name: "生命", iconName: "AppIcon2")
                 }
                 Section("订阅流量") {
                     TextField("订阅 1 链接", text: $subURL1)
@@ -32,9 +38,33 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("设置")
+            .onAppear { currentIcon = UIApplication.shared.alternateIconName }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+extension SettingsView {
+    @ViewBuilder
+    func iconRow(name: String, iconName: String?) -> some View {
+        Button {
+            guard UIApplication.shared.supportsAlternateIcons,
+                  UIApplication.shared.alternateIconName != iconName else { return }
+            UIApplication.shared.setAlternateIconName(iconName) { _ in
+                currentIcon = UIApplication.shared.alternateIconName
+            }
+        } label: {
+            HStack {
+                Text(name)
+                    .foregroundColor(.primary)
+                Spacer()
+                if currentIcon == iconName {
+                    Image(systemName: "checkmark")
+                        .foregroundColor(.accentColor)
                 }
             }
         }
