@@ -18,3 +18,4 @@ Personal archive repository for personal use only. Others must not use it!!
 推送后由 GitHub Actions 自动编译未签名 IPA，在仓库 Actions 页面的构建产物里下载，用自己的签名工具安装。也可以用 Xcode 打开 LoonPanel.xcodeproj 自行编译。
 
 订阅链接在 App 设置里填写，只保存在本机。
+
