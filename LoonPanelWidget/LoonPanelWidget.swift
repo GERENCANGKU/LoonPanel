@@ -492,39 +492,40 @@ struct SubWidgetCard: View {
         return formatBytes(sub.remaining / Int64(days))
     }
 
-    // 2 订阅半圆仪表：放大一档并靠右贴卡内边距；圆内缩半个线宽+1，描边不超出框被削平；顶部留 3 与状态标签拉开
+    // 2 订阅半圆仪表：放大一档并靠右贴卡边；圆内缩半个线宽+1 防顶部削平，整体右移吃掉弧右内缩空白；顶部留 3 与状态标签拉开
     var gauge: some View {
         VStack(spacing: 0) {
             ZStack {
                 Circle().trim(from: 0.5, to: 1.0)
-                    .stroke(color.opacity(0.22), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .stroke(color.opacity(0.22), style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 Circle().trim(from: 0.5, to: 0.5 + 0.5 * max(0.001, sub.remainRatio))
-                    .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
             }
-            .padding(4.5)
-            .frame(width: 52, height: 52)
-            .frame(height: 30, alignment: .top)
+            .padding(5)
+            .frame(width: 50, height: 50)
+            .frame(height: 28, alignment: .top)
             .clipped()
             Text("\(Int((sub.remainRatio * 100).rounded()))%")
                 .font(.system(size: 12, weight: .bold)).foregroundColor(color).lineLimit(1)
-                .frame(width: 52, alignment: .center)
+                .frame(width: 50, alignment: .center)
         }
-        .padding(.top, 3)
-        .frame(width: 52, alignment: .trailing)
+        .frame(width: 50, alignment: .trailing)
+        // 右移 4：弧外缘贴近卡右边缘（卡内边距约 4.2），不再留弧右空白；百分比随之右移仍居中于弧下
+        .offset(x: 4.5)
     }
 
     var cardBody: some View {
-        VStack(alignment: .leading, spacing: 1.2 * k) {
+        VStack(alignment: .leading, spacing: gaugeMode ? 1 : 1.2 * k) {
             HStack(spacing: 4) {
                 Circle().fill(color).frame(width: 6, height: 6)
                 Text(sub.name.isEmpty ? "订阅" : sub.name)
-                    .font(.system(size: 11 * k, weight: .semibold))
+                    .font(.system(size: gaugeMode ? 11 : 11 * k, weight: .semibold))
                     .foregroundColor(theme.primary)
                     .lineLimit(1).minimumScaleFactor(0.65)
                 Spacer(minLength: 0)
                 if statusText != "正常" {
                     Text(statusText)
-                        .font(.system(size: 10 * k, weight: .semibold))
+                        .font(.system(size: gaugeMode ? 11 : 10 * k, weight: .semibold))
                         .foregroundColor(statusColor)
                         .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 } else if sub.nodeCount > 0 {
@@ -534,56 +535,52 @@ struct SubWidgetCard: View {
                         .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 }
             }
-            .frame(height: 12 * k)
+            .frame(height: gaugeMode ? 12 : 12 * k)
             if sub.ok && gaugeMode {
-                HStack(alignment: .center, spacing: 4) {
+                HStack(alignment: .center, spacing: 6) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
                             Text(remainingNumber)
-                                .font(.system(size: 22 * k, weight: .bold))
+                                .font(.system(size: 18, weight: .bold))
                                 .foregroundColor(theme.primary)
                                 .lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
                             Text(remainingUnit)
-                                .font(.system(size: 10 * k, weight: .semibold))
+                                .font(.system(size: 9.5, weight: .semibold))
                                 .foregroundColor(theme.primary.opacity(0.75)).lineLimit(1)
                         }
                         Text("已用 \(formatBytes(sub.used)) / \(sub.total > 0 ? formatBytes(sub.total) : "不限量")")
-                            .font(.system(size: 9.5 * k)).foregroundColor(theme.tertiary)
+                            .font(.system(size: 10)).foregroundColor(theme.tertiary)
                             .lineLimit(1).minimumScaleFactor(0.55)
                     }
                     .layoutPriority(1)
                     Spacer(minLength: 0)
                     gauge
                 }
-                .frame(height: 48)
+                .frame(height: 42)
                 // 剩余高度分到各行之间均匀分布，不再堆成中间一整行空白
                 Spacer(minLength: 1)
                 HStack(alignment: .bottom, spacing: 4) {
                     bars
                     Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
-                        .font(.system(size: 9.5 * k))
+                        .font(.system(size: 9.5))
                         .foregroundColor(theme.primary.opacity(0.85))
-                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .layoutPriority(1)
                 }
-                .frame(height: 13 * k, alignment: .bottom)
-                Spacer(minLength: 1)
-                Text("日均可用 \(dailyBudgetText)")
-                    .font(.system(size: 10 * k)).foregroundColor(theme.primary.opacity(0.75))
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .frame(height: 11 * k, alignment: .leading)
-                Spacer(minLength: 1)
+                .frame(height: 11, alignment: .bottom)
+                Spacer(minLength: 0)
                 Text(forecastText)
-                    .font(.system(size: 10 * k, weight: .semibold))
+                    .font(.system(size: 9.5, weight: .semibold))
                     .foregroundColor(forecastColor)
                     .lineLimit(1).minimumScaleFactor(0.6)
-                    .frame(height: 11 * k, alignment: .leading)
-                Spacer(minLength: 1)
-                Text(sub.stale ? "刷新失败（缓存）" : expireLine)
-                    .font(.system(size: 10 * k))
+                    .frame(height: 10, alignment: .leading)
+                Spacer(minLength: 0)
+                Text(sub.stale ? "\(expireLine) · 缓存" : expireLine)
+                    .font(.system(size: 9.5))
                     .foregroundColor(sub.stale ? .orange : theme.tertiary)
-                    .lineLimit(1).minimumScaleFactor(0.55)
-                    .frame(height: 11 * k, alignment: .leading)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(height: 10, alignment: .leading)
+                Spacer(minLength: 0)
             } else if sub.ok {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(remainingNumber)
@@ -639,12 +636,7 @@ struct SubWidgetCard: View {
                     }
                     .frame(height: 11 * k)
                 } else {
-                    // 3/4 个补日均行填满卡高，与 2 个口径一致
-                    Spacer(minLength: 1)
-                    Text("日均可用 \(dailyBudgetText)")
-                        .font(.system(size: 10 * k)).foregroundColor(theme.primary.opacity(0.75))
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(height: 11 * k, alignment: .leading)
+                    // 与 App 紧凑卡一致：无日均行，剩余高度 Spacer 均匀分布
                     Spacer(minLength: 1)
                     Text(forecastText)
                         .font(.system(size: 10 * k, weight: .semibold))
@@ -667,7 +659,7 @@ struct SubWidgetCard: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(5 * k)
+        .padding(gaugeMode ? 6 : 5 * k)
         .frame(width: cardWidth ?? side, height: side, alignment: .topLeading)
         .background(theme.cardBG)
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -677,16 +669,16 @@ struct SubWidgetCard: View {
     var bars: some View {
         let values = sub.history.count == 7 ? sub.history : [Int64](repeating: -1, count: 7)
         let maxValue = max(1, values.max() ?? 1)
-        return HStack(alignment: .bottom, spacing: 1.5 * k) {
+        return HStack(alignment: .bottom, spacing: gaugeMode ? 3 : 1.5 * k) {
             ForEach(Array(values.enumerated()), id: \.offset) { index, value in
                 RoundedRectangle(cornerRadius: 2)
                     .fill(color.opacity(value < 0 ? 0.15 : (index == 6 ? 1 : 0.55)))
-                    .frame(width: max(3, 4.5 * k),
-                           height: value <= 0 ? 3 : max(4, 12 * k * CGFloat(value) / CGFloat(maxValue)))
+                    .frame(width: gaugeMode ? 7 : max(3, 4.5 * k),
+                           height: value <= 0 ? 3 : max(4, (gaugeMode ? 14 : 12 * k) * CGFloat(value) / CGFloat(maxValue)))
             }
         }
         // 柱高封顶 12k、框高 13k，顶部留 1k 不顶进度线
-        .frame(height: 13 * k, alignment: .bottomLeading)
+        .frame(width: gaugeMode ? 67 : nil, height: gaugeMode ? 14 : 13 * k, alignment: .bottomLeading)
     }
 
     var remainingNumber: String {

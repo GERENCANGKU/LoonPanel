@@ -655,7 +655,7 @@ struct SubCardView: View {
         return parts.joined(separator: " · ")
     }
 
-    // 2 订阅半圆仪表：放大一档并靠右贴卡内边距；圆内缩半个线宽+1，描边不超出框被削平
+    // 2 订阅半圆仪表：放大一档并靠右贴卡边；圆内缩半个线宽+1 防顶部削平，整体右移吃掉弧右内缩空白
     var gauge: some View {
         VStack(spacing: 0) {
             ZStack {
@@ -675,6 +675,8 @@ struct SubCardView: View {
                 .frame(width: 50, alignment: .center)
         }
         .frame(width: 50, alignment: .trailing)
+        // 右移 4.5：弧外缘贴近卡右边缘（卡内边距 6），不再留弧右空白；百分比随之右移仍居中于弧下
+        .offset(x: 4.5)
     }
 
     var cardBody: some View {
