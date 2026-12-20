@@ -92,6 +92,8 @@ struct WidgetServicePill: View {
     var item: ServiceItem
     var height: CGFloat = 18
     var pillWidth: CGFloat = PillMetrics.width
+    var fontSize: CGFloat = PillMetrics.fontSize
+    var iconSize: CGFloat = 16
     var body: some View {
         HStack(spacing: 4) {
             // 复用 ServicePill 的图标映射，只缩小尺寸
@@ -99,20 +101,20 @@ struct WidgetServicePill: View {
                 Image(uiImage: brand)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 16, height: 16)
+                    .frame(width: iconSize, height: iconSize)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color.primary.opacity(0.12))
-                        .frame(width: 16, height: 16)
+                        .frame(width: iconSize, height: iconSize)
                     Image(systemName: ServicePill(item: item).iconName)
                         .font(.system(size: 8, weight: .bold))
                         .foregroundColor(.primary)
                 }
             }
             Text(item.name)
-                .font(.system(size: PillMetrics.fontSize, weight: .semibold))
+                .font(.system(size: fontSize, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
@@ -186,7 +188,6 @@ struct LargeView: View {
             let headerH: CGFloat = 76
             let panelHeight = geo.size.height - 22 - headerH - 8
             let contentHeight = panelHeight - 16 - titleHeight - titleGap
-            // pill 固定 66×18，AI 与流媒体完全同尺寸（以流媒体为准）；多余高度摊到行距
             let rowHeight = min(PillMetrics.height, max(14, (contentHeight - CGFloat(aiRows - 1) * 3) / CGFloat(aiRows)))
             let aiSpacing = aiRows > 1
                 ? max(3, (contentHeight - CGFloat(aiRows) * rowHeight) / CGFloat(aiRows - 1))
@@ -419,16 +420,19 @@ struct SubWidgetCard: View {
     // 1 订阅小组件参考排版：左圆环+剩%，右白卡
     var singleLayout: some View {
         HStack(alignment: .center, spacing: 6) {
-            VStack(spacing: 2) {
-                ZStack {
-                    Circle().stroke(color.opacity(0.22), lineWidth: 5)
-                    Circle().trim(from: 0, to: max(0.001, sub.remainRatio))
-                        .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                .frame(width: 42, height: 42)
+            // 圆环本身与右白卡垂直居中；「剩%」悬浮在圆环下方，不参与居中计算
+            ZStack {
+                Circle().stroke(color.opacity(0.22), lineWidth: 5)
+                Circle().trim(from: 0, to: max(0.001, sub.remainRatio))
+                    .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 42, height: 42)
+            .overlay(alignment: .bottom) {
                 Text("剩 \(Int((sub.remainRatio * 100).rounded()))%")
                     .font(.system(size: 9, weight: .semibold)).foregroundColor(color).lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .offset(y: 13)
             }
             .frame(width: 50)
             VStack(alignment: .leading, spacing: 1) {

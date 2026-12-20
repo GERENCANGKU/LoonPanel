@@ -69,6 +69,10 @@ struct RiskRow: View {
 
 struct ServicePill: View {
     var item: ServiceItem
+    var pillWidth: CGFloat = PillMetrics.width
+    var pillHeight: CGFloat = PillMetrics.height
+    var fontSize: CGFloat = PillMetrics.fontSize
+    var iconSize: CGFloat = 16
     var body: some View {
         HStack(spacing: 5) {
             if let brand = BrandIcons.image(for: iconKey) {
@@ -76,30 +80,30 @@ struct ServicePill: View {
                 Image(uiImage: brand)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 16, height: 16)
+                    .frame(width: iconSize, height: iconSize)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color.primary.opacity(0.12))
-                        .frame(width: 16, height: 16)
+                        .frame(width: iconSize, height: iconSize)
                     Image(systemName: iconName)
                         .font(.system(size: 9, weight: .bold))
                         .foregroundColor(.primary)
                 }
             }
             Text(item.name)
-                .font(.system(size: PillMetrics.fontSize, weight: .semibold))
+                .font(.system(size: fontSize, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
                 .padding(.horizontal, 4)
-                .frame(width: PillMetrics.width, height: PillMetrics.height)
+                .frame(width: pillWidth, height: pillHeight)
                 .background(item.color)
                 .clipShape(Capsule())
                 .fixedSize()
         }
-        .frame(height: PillMetrics.height, alignment: .leading)
+        .frame(height: pillHeight, alignment: .leading)
     }
     var iconKey: String {
         switch item.name {
@@ -521,18 +525,22 @@ struct ServiceGrid: View {
     var columns: Int
     var spacing: CGFloat = 6
     var rowSpacing: CGFloat? = nil
+    var pillWidth: CGFloat = PillMetrics.width
+    var pillHeight: CGFloat = PillMetrics.height
+    var fontSize: CGFloat = PillMetrics.fontSize
+    var iconSize: CGFloat = 16
     var body: some View {
         VStack(spacing: rowSpacing ?? spacing) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: spacing) {
                     ForEach(row) { item in
-                        ServicePill(item: item)
+                        ServicePill(item: item, pillWidth: pillWidth, pillHeight: pillHeight, fontSize: fontSize, iconSize: iconSize)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     ForEach(0..<(columns - row.count), id: \.self) { _ in
                         Color.clear
                             .frame(maxWidth: .infinity)
-                            .frame(height: PillMetrics.height)
+                            .frame(height: pillHeight)
                     }
                 }
             }

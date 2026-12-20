@@ -184,6 +184,7 @@ struct ContentView: View {
         // 照原大号：左右 flex 1:2，内面板 padding [6,8]、标题高 18、标题与内容 gap 8；
         // AI 9 行行距 7，流媒体 6 行行距拉开到与 AI 等高
         let aiContent = CGFloat(max(1, data.ai.count)) * PillMetrics.height + CGFloat(max(0, data.ai.count - 1)) * 7
+        let aiSpacing: CGFloat = 7
         let streamRows = max(1, (data.stream.count + 1) / 2)
         let streamSpacing = streamRows > 1
             ? max(7, (aiContent - CGFloat(streamRows) * PillMetrics.height) / CGFloat(streamRows - 1))
@@ -192,7 +193,7 @@ struct ContentView: View {
         return GeometryReader { geo in
             HStack(alignment: .top, spacing: 10) {
                 servicePanel(title: "AI 检测", count: "\(data.aiOk)/\(data.ai.count) 可用",
-                             items: data.ai, columns: 1, rowSpacing: 7)
+                             items: data.ai, columns: 1, rowSpacing: aiSpacing, isAI: true)
                     .frame(width: (geo.size.width - 10) / 3)
                 servicePanel(title: "流媒体", count: "\(data.streamOk)/\(data.stream.count) 可看",
                              items: data.stream, columns: 2, rowSpacing: streamSpacing)
@@ -202,7 +203,7 @@ struct ContentView: View {
         .frame(height: height)
     }
 
-    func servicePanel(title: String, count: String, items: [ServiceItem], columns: Int, rowSpacing: CGFloat) -> some View {
+    func servicePanel(title: String, count: String, items: [ServiceItem], columns: Int, rowSpacing: CGFloat, isAI: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
                 Text(title).font(.system(size: 13, weight: .semibold))
@@ -212,7 +213,11 @@ struct ContentView: View {
                 Text(count).font(.system(size: 10)).foregroundColor(.secondary)
                     .lineLimit(1)
             }
-            ServiceGrid(items: items, columns: columns, spacing: 10, rowSpacing: rowSpacing)
+            ServiceGrid(items: items, columns: columns, spacing: 10, rowSpacing: rowSpacing,
+                        pillWidth: PillMetrics.width,
+                        pillHeight: PillMetrics.height,
+                        fontSize: PillMetrics.fontSize,
+                        iconSize: 16)
             Spacer(minLength: 0)
         }
         .padding(.vertical, 6)
@@ -223,11 +228,11 @@ struct ContentView: View {
     }
 
     var subSection: some View {
-        VStack(alignment: .leading, spacing: subs.count == 1 ? 4 : 10) {
+        VStack(alignment: .leading, spacing: subs.count == 1 ? 6 : 10) {
             HStack {
                 Image(systemName: "chart.pie.fill")
                     .foregroundColor(Color(red: 0.75, green: 0.35, blue: 0.95))
-                Text(subs.count == 1 && !subs[0].name.isEmpty ? subs[0].name : "订阅流量").font(.system(size: subs.count == 1 ? 12 : 15, weight: .semibold))
+                Text(subs.count == 1 && !subs[0].name.isEmpty ? subs[0].name : "订阅流量").font(.system(size: 15, weight: .semibold))
                     .foregroundColor(theme.primary)
                 Spacer()
                 if let latest = subs.map({ $0.updatedAt }).max() {
@@ -290,7 +295,7 @@ struct ContentView: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: subs.count == 1 ? 0 : 96, alignment: .topLeading)
-        .padding(subs.count == 1 ? 7 : 12)
+        .padding(subs.count == 1 ? 10 : 12)
         .background(
             LinearGradient(colors: theme.gradient,
                            startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -556,49 +561,55 @@ struct SubCardView: View {
 
     // 1 订阅参考排版：左大圆环+剩%，右白色卡剩余/已用/总量/日均
     var singleLayout: some View {
-        HStack(alignment: .center, spacing: 6) {
-            VStack(spacing: 1) {
-                ZStack {
-                    Circle().stroke(color.opacity(0.22), lineWidth: 4)
-                    Circle()
-                        .trim(from: 0, to: max(0.001, sub.remainRatio))
-                        .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                .frame(width: 34, height: 34)
+        // 在缩小二分之一版基础上放大 50%（约原 3/4 高）
+        HStack(alignment: .center, spacing: 9) {
+            // 圆环本身与右白卡垂直居中；「剩%」悬浮在圆环下方，不参与居中计算
+            ZStack {
+                Circle().stroke(color.opacity(0.22), lineWidth: 6)
+                Circle()
+                    .trim(from: 0, to: max(0.001, sub.remainRatio))
+                    .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 51, height: 51)
+            .padding(3) // 描边不贴边裁切
+            .overlay(alignment: .bottom) {
                 Text("剩 \(Int((sub.remainRatio * 100).rounded()))%")
-                    .font(.system(size: 8, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(color)
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .offset(y: 16)
             }
-            .frame(width: 42)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+            .frame(width: 64)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
                         Text(remainingNumber)
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.system(size: 22, weight: .bold))
                             .foregroundColor(theme.primary)
                             .lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
                         Text(remainingUnit)
-                            .font(.system(size: 8, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(theme.secondary)
                             .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     }
                     Text("已用 \(formatBytes(sub.used)) · 总量 \(sub.total > 0 ? formatBytes(sub.total) : "不限量") · 日均 \(dailyBudgetText)")
-                        .font(.system(size: 8))
+                        .font(.system(size: 11))
                         .foregroundColor(theme.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .lineLimit(1).minimumScaleFactor(0.55)
                 }
                 Text("\(forecastText) · \(singleBottomLine)")
-                    .font(.system(size: 8, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(sub.stale ? .orange : forecastColor)
-                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .lineLimit(1).minimumScaleFactor(0.55)
             }
-            .padding(5)
+            .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(theme.cardBG)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
+        .padding(.bottom, 14) // 给圆环下方悬浮的「剩%」留位，不裁切
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

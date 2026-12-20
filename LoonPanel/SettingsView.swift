@@ -76,11 +76,7 @@ struct SettingsView: View {
                 }
                 Section {
                     Button("保存订阅") {
-                        Store.saveSubConfigs(subConfigs)
-                        // 保存后立刻读回验证，读到几条显示几条，没存住当场能看出来
-                        let back = Store.loadSubConfigs().filter {
-                            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        }.count
+                        let back = saveSubscriptions()
                         saveStatus = back > 0 ? "已保存 \(back) 个订阅，返回首页查看流量。"
                                               : "没有保存成功，请检查链接是否填在订阅链接栏。"
                         if back > 0 { dismiss() }
@@ -90,7 +86,7 @@ struct SettingsView: View {
                             .font(.footnote)
                             .foregroundColor(.secondary)
                     }
-                    Text("链接只保存在本机，填完点保存。覆盖安装不影响，签名时不要改 Bundle ID。")
+                    Text("链接只保存在本机，点右上角完成自动保存。覆盖安装不影响，签名时不要改 Bundle ID。")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
@@ -122,7 +118,11 @@ struct SettingsView: View {
             .onDisappear { Store.saveSubConfigs(subConfigs) }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
+                    Button("完成") {
+                        // 点完成自动保存，不用再单独点保存订阅
+                        _ = saveSubscriptions()
+                        dismiss()
+                    }
                 }
             }
         }
@@ -130,6 +130,14 @@ struct SettingsView: View {
 }
 
 extension SettingsView {
+    // 保存订阅并读回验证，返回读到的条数；全空不覆盖已有链接（Store 内逻辑）
+    func saveSubscriptions() -> Int {
+        Store.saveSubConfigs(subConfigs)
+        return Store.loadSubConfigs().filter {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }.count
+    }
+
     func intervalPicker(_ title: String, selection: Binding<Int>) -> some View {
         Picker(title, selection: selection) {
             Text("关闭").tag(0)
