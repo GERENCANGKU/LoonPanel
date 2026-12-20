@@ -10,6 +10,8 @@ struct SettingsView: View {
     @AppStorage("badgeMode", store: Store.defaults) private var badgeMode = "remain"
     @Binding var maskIP: Bool
     @Binding var subConfigs: [SubConfig]
+    // 表单草稿：只有点完成/保存才写回，下拉关闭丢弃
+    @State private var draftConfigs: [SubConfig] = []
     @Environment(\.dismiss) private var dismiss
 
     private var appVersion: String {
@@ -86,7 +88,7 @@ struct SettingsView: View {
                             .font(.footnote)
                             .foregroundColor(.secondary)
                     }
-                    Text("链接只保存在本机，点右上角完成自动保存。覆盖安装不影响，签名时不要改 Bundle ID。")
+                    Text("链接只保存在本机，点右上角完成或保存订阅才保存，下拉关闭不保存。覆盖安装不影响，签名时不要改 Bundle ID。")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
@@ -108,14 +110,11 @@ struct SettingsView: View {
             .onAppear {
                 // 页面状态为空但本机存了链接时，先把存的读回来再显示
                 let stored = Store.loadSubConfigs()
-                if stored.contains(where: {
+                draftConfigs = stored.contains(where: {
                     !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                }) {
-                    subConfigs = stored
-                }
-                while subConfigs.count < 4 { subConfigs.append(SubConfig()) }
+                }) ? stored : subConfigs
+                while draftConfigs.count < 4 { draftConfigs.append(SubConfig()) }
             }
-            .onDisappear { Store.saveSubConfigs(subConfigs) }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") {
@@ -132,7 +131,8 @@ struct SettingsView: View {
 extension SettingsView {
     // 保存订阅并读回验证，返回读到的条数；全空不覆盖已有链接（Store 内逻辑）
     func saveSubscriptions() -> Int {
-        Store.saveSubConfigs(subConfigs)
+        Store.saveSubConfigs(draftConfigs)
+        subConfigs = Store.loadSubConfigs()
         return Store.loadSubConfigs().filter {
             !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }.count
@@ -149,11 +149,10 @@ extension SettingsView {
 
     func configBinding(_ index: Int, _ keyPath: WritableKeyPath<SubConfig, String>) -> Binding<String> {
         Binding(
-            get: { index < subConfigs.count ? subConfigs[index][keyPath: keyPath] : "" },
+            get: { index < draftConfigs.count ? draftConfigs[index][keyPath: keyPath] : "" },
             set: {
-                while subConfigs.count <= index { subConfigs.append(SubConfig()) }
-                subConfigs[index][keyPath: keyPath] = $0
-                Store.saveSubConfigs(subConfigs)
+                while draftConfigs.count <= index { draftConfigs.append(SubConfig()) }
+                draftConfigs[index][keyPath: keyPath] = $0
             }
         )
     }
