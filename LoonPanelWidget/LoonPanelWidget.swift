@@ -52,7 +52,7 @@ struct WidgetIPBadge: View {
             Image(systemName: v6 ? "6.circle.fill" : "4.circle.fill")
                 .font(.system(size: 9))
             Text(ip == nil ? (v6 ? "无 IPv6" : "—") : maskedIP(ip, mask: mask))
-                .font(.system(size: min(11, height - 5)))
+                .font(.system(size: min(9.5, height - 5)))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Spacer()
@@ -81,7 +81,7 @@ struct WidgetRiskRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Pill(text: item.text, color: item.color, fontSize: min(10, height - 6), width: 68, height: height)
+            Pill(text: item.text, color: item.color, fontSize: min(9.5, height - 6), width: PillMetrics.width, height: height)
         }
         .frame(height: height)
     }
@@ -89,7 +89,7 @@ struct WidgetRiskRow: View {
 
 struct WidgetServicePill: View {
     var item: ServiceItem
-    var height: CGFloat = 23
+    var height: CGFloat = 18
     var pillWidth: CGFloat = 72
     var body: some View {
         HStack(spacing: 4) {
@@ -98,20 +98,20 @@ struct WidgetServicePill: View {
                 Image(uiImage: brand)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: min(18, height - 2), height: min(18, height - 2))
+                    .frame(width: min(16, height - 2), height: min(16, height - 2))
                     .clipShape(RoundedRectangle(cornerRadius: 4))
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color.primary.opacity(0.12))
-                        .frame(width: min(18, height - 2), height: min(18, height - 2))
+                        .frame(width: min(16, height - 2), height: min(16, height - 2))
                     Image(systemName: ServicePill(item: item).iconName)
                         .font(.system(size: 8, weight: .bold))
                         .foregroundColor(.primary)
                 }
             }
             Text(item.name)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 9, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
@@ -176,7 +176,6 @@ struct LargeView: View {
         // 使 6 行与 AI 9 行占同一内容高度，末行底部对齐、面板底部对齐。
         let titleHeight: CGFloat = 16
         let titleGap: CGFloat = 6
-        let aiSpacing: CGFloat = 3
         let aiRows = max(1, data.ai.count)
         let streamRows = max(1, (data.stream.count + 1) / 2)
         return GeometryReader { geo in
@@ -185,7 +184,11 @@ struct LargeView: View {
             let headerH: CGFloat = 76
             let panelHeight = geo.size.height - 22 - headerH - 8
             let contentHeight = panelHeight - 16 - titleHeight - titleGap
-            let rowHeight = max(16, (contentHeight - CGFloat(aiRows - 1) * aiSpacing) / CGFloat(aiRows))
+            // pill 高度封顶 18，与中号对应；多余高度摊到行距，两栏仍等高对齐
+            let rowHeight = min(18, max(14, (contentHeight - CGFloat(aiRows - 1) * 3) / CGFloat(aiRows)))
+            let aiSpacing = aiRows > 1
+                ? max(3, (contentHeight - CGFloat(aiRows) * rowHeight) / CGFloat(aiRows - 1))
+                : 3
             let streamSpacing = streamRows > 1
                 ? (contentHeight - CGFloat(streamRows) * rowHeight) / CGFloat(streamRows - 1)
                 : 0
@@ -193,7 +196,7 @@ struct LargeView: View {
             let innerW = geo.size.width - 22
             let aiPanelW = innerW * 0.39
             let streamPanelW = innerW - aiPanelW - 8
-            let iconW = min(18, rowHeight - 2) + 4
+            let iconW = min(16, rowHeight - 2) + 4
             let aiPillW = aiPanelW - 16 - iconW
             let streamPillW = (streamPanelW - 16 - 5) / 2 - iconW
             VStack(alignment: .leading, spacing: 8) {
@@ -294,6 +297,7 @@ struct LoonPanelWidget: Widget {
 struct SubEntry: TimelineEntry {
     var date: Date
     var subs: [SubInfo]
+    var diagnostics: String = ""
 }
 
 struct SubProvider: TimelineProvider {
@@ -309,10 +313,10 @@ struct SubProvider: TimelineProvider {
             }
     }
     func placeholder(in context: Context) -> SubEntry {
-        SubEntry(date: Date(), subs: cachedSubs())
+        SubEntry(date: Date(), subs: cachedSubs(), diagnostics: Store.subWidgetDiagnostics())
     }
     func getSnapshot(in context: Context, completion: @escaping (SubEntry) -> Void) {
-        completion(SubEntry(date: Date(), subs: cachedSubs()))
+        completion(SubEntry(date: Date(), subs: cachedSubs(), diagnostics: Store.subWidgetDiagnostics()))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<SubEntry>) -> Void) {
         Task {
@@ -341,7 +345,7 @@ struct SubProvider: TimelineProvider {
                 }
             }
             let next = Date().addingTimeInterval(1800)
-            completion(Timeline(entries: [SubEntry(date: Date(), subs: subs)], policy: .after(next)))
+            completion(Timeline(entries: [SubEntry(date: Date(), subs: subs, diagnostics: Store.subWidgetDiagnostics())], policy: .after(next)))
         }
     }
 }
@@ -368,23 +372,23 @@ struct SubWidgetCard: View {
 
     // 1 订阅小组件参考排版：左圆环+剩%，右白卡
     var singleLayout: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 8) {
             VStack(spacing: 4) {
                 ZStack {
-                    Circle().stroke(color.opacity(0.22), lineWidth: 10)
+                    Circle().stroke(color.opacity(0.22), lineWidth: 8)
                     Circle().trim(from: 0, to: max(0.001, sub.remainRatio))
-                        .stroke(color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
-                .frame(width: 76, height: 76)
+                .frame(width: 64, height: 64)
                 Text("剩 \(Int((sub.remainRatio * 100).rounded()))%")
-                    .font(.system(size: 12, weight: .semibold)).foregroundColor(color).lineLimit(1)
+                    .font(.system(size: 11, weight: .semibold)).foregroundColor(color).lineLimit(1)
             }
-            .frame(width: 86)
+            .frame(width: 74)
             VStack(alignment: .leading, spacing: 4) {
                 Text("剩余流量").font(.system(size: 10)).foregroundColor(theme.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(remainingNumber).font(.system(size: 28, weight: .bold))
+                    Text(remainingNumber).font(.system(size: 24, weight: .bold))
                         .foregroundColor(theme.primary).lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
                     Text(remainingUnit).font(.system(size: 11, weight: .semibold))
                         .foregroundColor(theme.secondary).lineLimit(1)
@@ -398,7 +402,7 @@ struct SubWidgetCard: View {
                     .foregroundColor(sub.stale ? .orange : theme.secondary)
                     .lineLimit(1).minimumScaleFactor(0.55)
             }
-            .padding(10)
+            .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(theme.cardBG)
             .clipShape(RoundedRectangle(cornerRadius: 14))
@@ -714,10 +718,17 @@ struct SubWidgetView: View {
                 }
                 .frame(height: 18)
                 if subs.isEmpty {
-                    Text("还没有填写订阅，打开 App 在设置里填写订阅链接。")
-                        .font(.system(size: 12))
-                        .foregroundColor(theme.primary.opacity(0.85))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("还没有填写订阅，打开 App 在设置里填写订阅链接。")
+                            .font(.system(size: 12))
+                            .foregroundColor(theme.primary.opacity(0.85))
+                        if !entry.diagnostics.isEmpty {
+                            Text(entry.diagnostics)
+                                .font(.system(size: 10))
+                                .foregroundColor(theme.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 } else {
                     HStack(alignment: .top, spacing: spacing) {
                         ForEach(Array(subs.enumerated()), id: \.offset) { i, sub in

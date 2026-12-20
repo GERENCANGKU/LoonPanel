@@ -31,6 +31,53 @@ enum Store {
     static var defaults: UserDefaults {
         UserDefaults(suiteName: groupID) ?? .standard
     }
+    // 企业签重签可能剥离 App Group 权限：容器拿不到就是没共享通道，
+    // suite defaults 会变成各自独立的一份，App 写的快照小组件读不到
+    static var groupContainerURL: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
+    }
+    static var groupAvailable: Bool { groupContainerURL != nil }
+    // 把已保存配置镜像到 App Group（JSON + 纯文本键），
+    // App 启动/回前台/加载后都调，不依赖用户重新保存
+    static func mirrorSubConfigsToGroup() {
+        let list = loadSubConfigs()
+        guard list.contains(where: {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }) else { return }
+        if let raw = try? JSONEncoder().encode(list) {
+            defaults.set(raw, forKey: "subConfigs")
+        }
+        for i in 0..<4 {
+            let cfg = i < list.count ? list[i] : SubConfig()
+            defaults.set(cfg.url, forKey: "subURL\(i + 1)")
+            defaults.set(cfg.name, forKey: "subName\(i + 1)")
+        }
+        defaults.synchronize()
+    }
+    // 用配置+缓存拼快照写给小组件（显示缓存时也写，不等刷新完成）
+    static func syncSubWidgetSnapshotFromCache() {
+        mirrorSubConfigsToGroup()
+        let snapshot = loadSubConfigs().filter {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }.map { cfg -> SubInfo in
+            if let cached = loadSubInfo(
+                url: cfg.url.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                return cached
+            }
+            var placeholder = SubInfo(name: cfg.name.isEmpty ? "订阅" : cfg.name)
+            placeholder.loading = true
+            return placeholder
+        }
+        if !snapshot.isEmpty { saveSubWidgetSnapshot(snapshot) }
+    }
+    // 空状态诊断（不含链接）：快照条数/配置条数/共享容器是否可用
+    static func subWidgetDiagnostics() -> String {
+        let snap = loadSubWidgetSnapshot().count
+        let cfg = loadSubConfigs().filter {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }.count
+        return "诊断：快照 \(snap) · 配置 \(cfg) · 共享容器 \(groupAvailable ? "可用" : "不可用")"
+    }
     static func save(_ data: PanelData) {
         if let raw = try? JSONEncoder().encode(data) {
             defaults.set(raw, forKey: "panelData")
@@ -133,11 +180,22 @@ enum Store {
         guard !subs.isEmpty, let raw = try? JSONEncoder().encode(Array(subs.prefix(4))) else { return }
         defaults.set(raw, forKey: "subWidgetSubs")
         defaults.synchronize()
+        // 降级通道：共享容器文件再存一份，defaults 某份被清时还能读
+        if let dir = groupContainerURL {
+            try? raw.write(to: dir.appendingPathComponent("subWidgetSubs.json"),
+                           options: .atomic)
+        }
     }
     static func loadSubWidgetSnapshot() -> [SubInfo] {
-        guard let raw = defaults.data(forKey: "subWidgetSubs"),
-              let list = try? JSONDecoder().decode([SubInfo].self, from: raw) else { return [] }
-        return list
+        if let raw = defaults.data(forKey: "subWidgetSubs"),
+           let list = try? JSONDecoder().decode([SubInfo].self, from: raw),
+           !list.isEmpty { return list }
+        if let dir = groupContainerURL,
+           let raw = try? Data(contentsOf: dir.appendingPathComponent("subWidgetSubs.json")),
+           let list = try? JSONDecoder().decode([SubInfo].self, from: raw) {
+            return list
+        }
+        return []
     }
     static func subKey(_ url: String) -> String {
         var hash: UInt64 = 5381

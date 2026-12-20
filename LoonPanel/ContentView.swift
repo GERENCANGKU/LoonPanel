@@ -64,9 +64,17 @@ struct ContentView: View {
             }) {
                 SettingsView(maskIP: $maskIP, subConfigs: $subConfigs)
             }
-            .task { await refresh() }
+            .task {
+                // 启动先把配置镜像+快照写给小组件（显示缓存也写），再刷新
+                Store.syncSubWidgetSnapshotFromCache()
+                WidgetCenter.shared.reloadAllTimelines()
+                await refresh()
+            }
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active {
+                if phase == .active {
+                    Store.syncSubWidgetSnapshotFromCache()
+                    WidgetCenter.shared.reloadAllTimelines()
+                } else {
                     WidgetCenter.shared.reloadAllTimelines()
                 }
             }
@@ -152,7 +160,7 @@ struct ContentView: View {
                         .foregroundColor(.secondary)
                     Spacer()
                     if let worst = worst {
-                        Pill(text: "最严重 \(worst.name) \(worst.text)", color: worst.color, fontSize: 9.5)
+                        Pill(text: "最严重 \(worst.name) \(worst.text)", color: worst.color, fontSize: PillMetrics.fontSize)
                     }
                 }
                 .contentShape(Rectangle())
@@ -176,6 +184,10 @@ struct ContentView: View {
         // 照原大号：左右 flex 1:2，内面板 padding [6,8]、标题高 18、标题与内容 gap 8；
         // AI 9 行行距 7，流媒体 6 行行距拉开到与 AI 等高
         let aiContent = CGFloat(max(1, data.ai.count)) * PillMetrics.height + CGFloat(max(0, data.ai.count - 1)) * 7
+        let streamRows = max(1, (data.stream.count + 1) / 2)
+        let streamSpacing = streamRows > 1
+            ? max(7, (aiContent - CGFloat(streamRows) * PillMetrics.height) / CGFloat(streamRows - 1))
+            : 7
         let height = 12 + 18 + 8 + aiContent
         return GeometryReader { geo in
             HStack(alignment: .top, spacing: 10) {
@@ -183,7 +195,7 @@ struct ContentView: View {
                              items: data.ai, columns: 1, rowSpacing: 7)
                     .frame(width: (geo.size.width - 10) / 3)
                 servicePanel(title: "流媒体", count: "\(data.streamOk)/\(data.stream.count) 可看",
-                             items: data.stream, columns: 2, rowSpacing: 23.2)
+                             items: data.stream, columns: 2, rowSpacing: streamSpacing)
                     .frame(width: (geo.size.width - 10) * 2 / 3)
             }
         }
@@ -422,6 +434,8 @@ struct ContentView: View {
 
     func refreshSubs() async {
         subConfigs = Store.loadSubConfigs()
+        Store.syncSubWidgetSnapshotFromCache()
+        WidgetCenter.shared.reloadAllTimelines()
         let configs = activeSubConfigs
         if configs.isEmpty {
             subs = []
@@ -542,51 +556,51 @@ struct SubCardView: View {
 
     // 1 订阅参考排版：左大圆环+剩%，右白色卡剩余/已用/总量/日均
     var singleLayout: some View {
-        HStack(alignment: .center, spacing: 14) {
-            VStack(spacing: 8) {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(spacing: 4) {
                 ZStack {
-                    Circle().stroke(color.opacity(0.22), lineWidth: 14)
+                    Circle().stroke(color.opacity(0.22), lineWidth: 9)
                     Circle()
                         .trim(from: 0, to: max(0.001, sub.remainRatio))
-                        .stroke(color, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                        .stroke(color, style: StrokeStyle(lineWidth: 9, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
-                .frame(width: 112, height: 112)
+                .frame(width: 72, height: 72)
                 Text("剩 \(Int((sub.remainRatio * 100).rounded()))%")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(color)
                     .lineLimit(1)
             }
-            .frame(width: 124)
-            VStack(alignment: .leading, spacing: 8) {
+            .frame(width: 82)
+            VStack(alignment: .leading, spacing: 4) {
                 Text("剩余流量")
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .foregroundColor(theme.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(remainingNumber)
-                        .font(.system(size: 40, weight: .bold))
+                        .font(.system(size: 26, weight: .bold))
                         .foregroundColor(theme.primary)
                         .lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
                     Text(remainingUnit)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(theme.secondary)
                         .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 }
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: 6) {
                     singleStat("已用", formatBytes(sub.used))
                     singleStat("总量", sub.total > 0 ? formatBytes(sub.total) : "不限量")
                     singleStat("日均可用", dailyBudgetText)
                 }
                 Text(forecastText)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(forecastColor)
                     .lineLimit(1).minimumScaleFactor(0.65)
                 Text(singleBottomLine)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .foregroundColor(sub.stale ? .orange : theme.secondary)
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
-            .padding(14)
+            .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(theme.cardBG)
             .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -596,8 +610,8 @@ struct SubCardView: View {
 
     func singleStat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.system(size: 11)).foregroundColor(theme.secondary).lineLimit(1)
-            Text(value).font(.system(size: 14, weight: .semibold))
+            Text(label).font(.system(size: 10)).foregroundColor(theme.secondary).lineLimit(1)
+            Text(value).font(.system(size: 12, weight: .semibold))
                 .foregroundColor(theme.primary).lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

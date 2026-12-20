@@ -6,7 +6,7 @@ enum RiskSite {
     static func url(for name: String) -> URL {
         switch name {
         case "ProxyCheck": return URL(string: "https://proxycheck.io/")!
-        case "IPPure": return URL(string: "https://my.ippure.com/")!
+        case "IPPure": return URL(string: "https://ippure.com/")!
         case "IPApi": return URL(string: "https://ipapi.is/")!
         case "XBuding": return URL(string: "https://ip.xbuding.com/")!
         case "HProxy": return URL(string: "https://hproxy.com/")!
