@@ -87,7 +87,7 @@ struct ContentView: View {
                 RiskSitesView(risks: titleRisks)
             } label: {
                 Text("LoonPanel")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.primary)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -241,6 +241,7 @@ struct ContentView: View {
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(Array(subs.enumerated()), id: \.offset) { i, sub in
                         SubCardView(sub: sub, color: subColor(i), compact: true)
+                            .aspectRatio(1, contentMode: .fit)
                     }
                 }
             } else if subs.count == 4 {
@@ -513,7 +514,7 @@ struct SubCardView: View {
     var compact: Bool = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: compact ? 3 : 5) {
             HStack(spacing: 5) {
                 Circle().fill(color).frame(width: 7, height: 7)
                 Text(sub.name.isEmpty ? "订阅" : sub.name)
@@ -531,7 +532,7 @@ struct SubCardView: View {
                         .foregroundColor(statusColor)
                 }
             }
-            .frame(height: compact ? 16 : nil)
+            .frame(height: compact ? 14 : nil)
             if sub.loading && !sub.ok {
                 HStack(spacing: 8) {
                     ProgressView().tint(.white)
@@ -555,7 +556,7 @@ struct SubCardView: View {
                         .foregroundColor(color)
                         .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 }
-                .frame(height: 24)
+                .frame(height: 21)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.white.opacity(0.12))
@@ -563,7 +564,7 @@ struct SubCardView: View {
                             .frame(width: geo.size.width * CGFloat(sub.remainRatio))
                     }
                 }
-                .frame(height: 5)
+                .frame(height: 4)
                 HStack(alignment: .bottom, spacing: 4) {
                     bars
                     Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
@@ -572,21 +573,17 @@ struct SubCardView: View {
                         .lineLimit(1).minimumScaleFactor(0.55)
                         .layoutPriority(1)
                 }
-                .frame(height: 16, alignment: .bottom)
+                .frame(height: 14, alignment: .bottom)
                 Text(forecastText)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 10.5, weight: .semibold))
                     .foregroundColor(forecastColor)
                     .lineLimit(1).minimumScaleFactor(0.65)
-                    .frame(height: 14, alignment: .leading)
-                Text(expireShort)
-                    .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.6))
+                    .frame(height: 12, alignment: .leading)
+                Text(sub.stale ? "刷新失败（缓存）" : expireShort)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(sub.stale ? .orange : .white.opacity(0.6))
                     .lineLimit(1)
-                    .frame(height: 14, alignment: .leading)
-                if sub.stale, let error = sub.error, !error.isEmpty {
-                    Text("刷新失败（缓存）")
-                        .font(.system(size: 10)).foregroundColor(.orange)
-                }
+                    .frame(height: 12, alignment: .leading)
             } else if sub.ok {
                 HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -639,8 +636,9 @@ struct SubCardView: View {
                     .padding(.vertical, 12)
             }
         }
-        .padding(compact ? 8 : 10)
-        .frame(maxWidth: .infinity, minHeight: compact ? 118 : 84, alignment: .topLeading)
+        .padding(compact ? 7 : 10)
+        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 84,
+               maxHeight: compact ? .infinity : nil, alignment: .topLeading)
         .background(Color.white.opacity(0.08))
         .clipShape(RoundedRectangle(cornerRadius: 14))
     }

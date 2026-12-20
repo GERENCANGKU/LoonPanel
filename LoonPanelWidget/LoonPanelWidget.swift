@@ -276,7 +276,6 @@ struct LoonPanelWidgetView: View {
     }
 }
 
-@main
 struct LoonPanelWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "LoonPanelWidget", provider: Provider()) { entry in
@@ -286,5 +285,225 @@ struct LoonPanelWidget: Widget {
         .description("出口 IP、风险检测与服务可用情况")
         .supportedFamilies([.systemMedium, .systemLarge])
         .contentMarginsDisabled()
+    }
+}
+
+
+// MARK: - 订阅流量小组件（中号）
+
+struct SubEntry: TimelineEntry {
+    var date: Date
+    var subs: [SubInfo]
+}
+
+struct SubProvider: TimelineProvider {
+    func cachedSubs() -> [SubInfo] {
+        Store.loadSubConfigs()
+            .filter { !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map { cfg in
+                Store.loadSubInfo(url: cfg.url.trimmingCharacters(in: .whitespacesAndNewlines))
+                    ?? SubInfo(name: cfg.name.isEmpty ? "订阅" : cfg.name)
+            }
+    }
+    func placeholder(in context: Context) -> SubEntry {
+        SubEntry(date: Date(), subs: cachedSubs())
+    }
+    func getSnapshot(in context: Context, completion: @escaping (SubEntry) -> Void) {
+        completion(SubEntry(date: Date(), subs: cachedSubs()))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SubEntry>) -> Void) {
+        Task {
+            let configs = Store.loadSubConfigs()
+                .filter { !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            var subs = cachedSubs()
+            let stale = subs.isEmpty || subs.contains {
+                !$0.ok || Date().timeIntervalSince($0.updatedAt) > 1800
+            }
+            if stale && !configs.isEmpty {
+                // 并行刷新各订阅，单个失败保留缓存卡片
+                let fetched = await withTaskGroup(of: (Int, SubInfo).self) { group in
+                    for (i, cfg) in configs.enumerated() {
+                        group.addTask { (i, await Fetcher.subInfo(config: cfg)) }
+                    }
+                    var out: [(Int, SubInfo)] = []
+                    for await item in group { out.append(item) }
+                    return out.sorted { $0.0 < $1.0 }.map { $0.1 }
+                }
+                if fetched.contains(where: { $0.ok }) { subs = fetched }
+            }
+            let next = Date().addingTimeInterval(1800)
+            completion(Timeline(entries: [SubEntry(date: Date(), subs: subs)], policy: .after(next)))
+        }
+    }
+}
+
+struct SubWidgetCard: View {
+    var sub: SubInfo
+    var color: Color
+    var side: CGFloat
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                Circle().fill(color).frame(width: 6, height: 6)
+                Text(sub.name.isEmpty ? "订阅" : sub.name)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.white)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(height: 13)
+            if sub.ok {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(remainingNumber)
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                    Text(remainingUnit)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.75))
+                    Spacer(minLength: 0)
+                    Text(sub.total > 0 ? "\(Int((sub.remainRatio * 100).rounded()))%" : "")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(color)
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                }
+                .frame(height: 21)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.12))
+                        Capsule().fill(color)
+                            .frame(width: geo.size.width * CGFloat(sub.remainRatio))
+                    }
+                }
+                .frame(height: 4)
+                Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
+                    .font(.system(size: 10))
+                    .foregroundColor(.white.opacity(0.85))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(height: 12, alignment: .leading)
+                Text(expireText)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(.white.opacity(0.65))
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .frame(height: 12, alignment: .leading)
+            } else {
+                Text("未获取到流量")
+                    .font(.system(size: 11))
+                    .foregroundColor(.orange)
+                    .lineLimit(2)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(7)
+        .frame(width: side, height: side, alignment: .topLeading)
+        .background(Color.white.opacity(0.08))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+    var remainingNumber: String {
+        if sub.total <= 0 { return "不限" }
+        let parts = formatBytes(sub.remaining).split(separator: " ")
+        return parts.first.map(String.init) ?? "0"
+    }
+    var remainingUnit: String {
+        if sub.total <= 0 { return "量" }
+        let parts = formatBytes(sub.remaining).split(separator: " ")
+        return parts.count > 1 ? String(parts[1]) : ""
+    }
+    var expireText: String {
+        guard sub.expire > 0 else { return "长期有效" }
+        let seconds = Double(sub.expire) - Date().timeIntervalSince1970
+        if seconds <= 0 { return "已到期" }
+        if seconds < 86400 { return "到期 \(max(1, Int(ceil(seconds / 3600)))) 小时" }
+        return "\(Int(seconds / 86400)) 天后到期"
+    }
+}
+
+struct SubWidgetView: View {
+    var entry: SubEntry
+    var body: some View {
+        GeometryReader { geo in
+            let subs = Array(entry.subs.prefix(4))
+            let cols = max(1, subs.count)
+            let spacing: CGFloat = 8
+            let colW = (geo.size.width - 20 - spacing * CGFloat(cols - 1)) / CGFloat(cols)
+            let availH = geo.size.height - 16 - 18 - 6
+            let side = max(60, min(colW, availH))
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 5) {
+                    Image(systemName: "chart.pie.fill")
+                        .font(.system(size: 12))
+                        .foregroundColor(Color(red: 0.75, green: 0.35, blue: 0.95))
+                    Text("订阅流量")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.white)
+                    Spacer()
+                    if let latest = subs.map({ $0.updatedAt }).max() {
+                        HStack(spacing: 4) {
+                            Circle().fill(Color.orange).frame(width: 5, height: 5)
+                            Text("更新 \(timeText(latest))")
+                                .font(.system(size: 10))
+                                .foregroundColor(.white.opacity(0.65))
+                        }
+                    }
+                }
+                .frame(height: 18)
+                if subs.isEmpty {
+                    Text("还没有填写订阅，打开 App 在设置里填写订阅链接。")
+                        .font(.system(size: 12))
+                        .foregroundColor(.white.opacity(0.85))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                } else {
+                    HStack(alignment: .top, spacing: spacing) {
+                        ForEach(Array(subs.enumerated()), id: \.offset) { i, sub in
+                            SubWidgetCard(sub: sub, color: subColor(i), side: side)
+                        }
+                        if subs.count < 3 {
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+        }
+        .containerBackground(for: .widget) {
+            LinearGradient(colors: [Color(red: 0.10, green: 0.06, blue: 0.20),
+                                    Color(red: 0.04, green: 0.08, blue: 0.19),
+                                    Color(red: 0.02, green: 0.07, blue: 0.05)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+    }
+    func subColor(_ index: Int) -> Color {
+        let palette = [Color(red: 0.75, green: 0.35, blue: 0.95),
+                       Color(red: 0.04, green: 0.52, blue: 1.0),
+                       Color(red: 0.19, green: 0.82, blue: 0.35),
+                       Color(red: 1.0, green: 0.62, blue: 0.04)]
+        return palette[index % palette.count]
+    }
+    func timeText(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm"
+        return f.string(from: date)
+    }
+}
+
+struct SubWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "LoonPanelSubWidget", provider: SubProvider()) { entry in
+            SubWidgetView(entry: entry)
+        }
+        .configurationDisplayName("订阅流量")
+        .description("订阅剩余流量、百分比与到期")
+        .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
+    }
+}
+
+@main
+struct LoonPanelWidgets: WidgetBundle {
+    var body: some Widget {
+        LoonPanelWidget()
+        SubWidget()
     }
 }
