@@ -67,15 +67,12 @@ struct ContentView: View {
             .task {
                 // 启动先把配置镜像+快照写给小组件（显示缓存也写），再刷新
                 Store.syncSubWidgetSnapshotFromCache()
-                WidgetCenter.shared.reloadAllTimelines()
                 await refresh()
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     Store.syncSubWidgetSnapshotFromCache()
-                    WidgetCenter.shared.reloadAllTimelines()
-                } else {
-                    WidgetCenter.shared.reloadAllTimelines()
+                    reloadWidgets()
                 }
             }
             .task(id: mediumAutoMin) { await autoRefresh(minutes: mediumAutoMin) { await refreshMedium() } }
@@ -424,6 +421,12 @@ struct ContentView: View {
         }
     }
 
+    // 中号/大号同一 kind，订阅单独 kind，两个都明确刷新
+    func reloadWidgets() {
+        WidgetCenter.shared.reloadTimelines(ofKind: "LoonPanelWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "LoonPanelSubWidget")
+    }
+
     func haptic() {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
@@ -433,7 +436,7 @@ struct ContentView: View {
         loading = true
         data = await Fetcher.fetchMedium(previous: current)
         if let data { Notifier.updateRiskBadge(risks: data.risks) }
-        WidgetCenter.shared.reloadAllTimelines()
+        reloadWidgets()
         loading = false
     }
 
@@ -441,7 +444,7 @@ struct ContentView: View {
         guard let current = data, !loading else { return }
         loading = true
         data = await Fetcher.fetchLarge(previous: current)
-        WidgetCenter.shared.reloadAllTimelines()
+        reloadWidgets()
         loading = false
     }
 
@@ -457,14 +460,13 @@ struct ContentView: View {
         }
         data = result
         Notifier.updateRiskBadge(risks: result.risks)
-        WidgetCenter.shared.reloadAllTimelines()
+        reloadWidgets()
         loading = false
     }
 
     func refreshSubs() async {
         subConfigs = Store.loadSubConfigs()
         Store.syncSubWidgetSnapshotFromCache()
-        WidgetCenter.shared.reloadAllTimelines()
         let configs = activeSubConfigs
         if configs.isEmpty {
             subs = []
@@ -489,7 +491,7 @@ struct ContentView: View {
         subsLoading = false
         // 写小组件快照并主动刷新时间线，小组件不再靠自己读配置/并行抓取才有数据
         Store.saveSubWidgetSnapshot(subs)
-        WidgetCenter.shared.reloadAllTimelines()
+        reloadWidgets()
         Notifier.requestPermissionIfNeeded()
         Notifier.check(subs: subs)
     }
