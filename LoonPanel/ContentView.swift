@@ -556,54 +556,48 @@ struct SubCardView: View {
 
     // 1 订阅参考排版：左大圆环+剩%，右白色卡剩余/已用/总量/日均
     var singleLayout: some View {
-        HStack(alignment: .center, spacing: 7) {
-            VStack(spacing: 2) {
+        HStack(alignment: .center, spacing: 6) {
+            VStack(spacing: 1) {
                 ZStack {
-                    Circle().stroke(color.opacity(0.22), lineWidth: 5)
+                    Circle().stroke(color.opacity(0.22), lineWidth: 4)
                     Circle()
                         .trim(from: 0, to: max(0.001, sub.remainRatio))
-                        .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
-                .frame(width: 42, height: 42)
+                .frame(width: 34, height: 34)
                 Text("剩 \(Int((sub.remainRatio * 100).rounded()))%")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 8, weight: .semibold))
                     .foregroundColor(color)
                     .lineLimit(1)
             }
-            .frame(width: 50)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("剩余流量")
-                    .font(.system(size: 8))
-                    .foregroundColor(theme.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(remainingNumber)
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(theme.primary)
-                        .lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
-                    Text(remainingUnit)
-                        .font(.system(size: 9, weight: .semibold))
+            .frame(width: 42)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(remainingNumber)
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(theme.primary)
+                            .lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
+                        Text(remainingUnit)
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundColor(theme.secondary)
+                            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    }
+                    Text("已用 \(formatBytes(sub.used)) · 总量 \(sub.total > 0 ? formatBytes(sub.total) : "不限量") · 日均 \(dailyBudgetText)")
+                        .font(.system(size: 8))
                         .foregroundColor(theme.secondary)
-                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                 }
-                HStack(alignment: .top, spacing: 5) {
-                    singleStat("已用", formatBytes(sub.used))
-                    singleStat("总量", sub.total > 0 ? formatBytes(sub.total) : "不限量")
-                    singleStat("日均可用", dailyBudgetText)
-                }
-                Text(forecastText)
+                Text("\(forecastText) · \(singleBottomLine)")
                     .font(.system(size: 8, weight: .semibold))
-                    .foregroundColor(forecastColor)
-                    .lineLimit(1).minimumScaleFactor(0.65)
-                Text(singleBottomLine)
-                    .font(.system(size: 8))
-                    .foregroundColor(sub.stale ? .orange : theme.secondary)
+                    .foregroundColor(sub.stale ? .orange : forecastColor)
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
-            .padding(6)
+            .padding(5)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(theme.cardBG)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
