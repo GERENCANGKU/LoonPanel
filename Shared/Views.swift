@@ -97,9 +97,9 @@ struct ServicePill: View {
                 .frame(width: PillMetrics.width, height: PillMetrics.height)
                 .background(item.color)
                 .clipShape(Capsule())
+                .fixedSize()
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: PillMetrics.height)
+        .frame(height: PillMetrics.height, alignment: .leading)
     }
     var iconKey: String {
         switch item.name {
@@ -527,7 +527,7 @@ struct ServiceGrid: View {
                 HStack(spacing: spacing) {
                     ForEach(row) { item in
                         ServicePill(item: item)
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     ForEach(0..<(columns - row.count), id: \.self) { _ in
                         Color.clear

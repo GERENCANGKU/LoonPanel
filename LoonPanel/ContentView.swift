@@ -223,11 +223,11 @@ struct ContentView: View {
     }
 
     var subSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: subs.count == 1 ? 4 : 10) {
             HStack {
                 Image(systemName: "chart.pie.fill")
                     .foregroundColor(Color(red: 0.75, green: 0.35, blue: 0.95))
-                Text(subs.count == 1 && !subs[0].name.isEmpty ? subs[0].name : "订阅流量").font(.system(size: 15, weight: .semibold))
+                Text(subs.count == 1 && !subs[0].name.isEmpty ? subs[0].name : "订阅流量").font(.system(size: subs.count == 1 ? 12 : 15, weight: .semibold))
                     .foregroundColor(theme.primary)
                 Spacer()
                 if let latest = subs.map({ $0.updatedAt }).max() {
@@ -289,8 +289,8 @@ struct ContentView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: subs.count == 1 ? 0 : 96, alignment: .topLeading)
+        .padding(subs.count == 1 ? 7 : 12)
         .background(
             LinearGradient(colors: theme.gradient,
                            startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -556,62 +556,62 @@ struct SubCardView: View {
 
     // 1 订阅参考排版：左大圆环+剩%，右白色卡剩余/已用/总量/日均
     var singleLayout: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(spacing: 4) {
+        HStack(alignment: .center, spacing: 7) {
+            VStack(spacing: 2) {
                 ZStack {
-                    Circle().stroke(color.opacity(0.22), lineWidth: 9)
+                    Circle().stroke(color.opacity(0.22), lineWidth: 5)
                     Circle()
                         .trim(from: 0, to: max(0.001, sub.remainRatio))
-                        .stroke(color, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                        .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
-                .frame(width: 72, height: 72)
+                .frame(width: 42, height: 42)
                 Text("剩 \(Int((sub.remainRatio * 100).rounded()))%")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 9, weight: .semibold))
                     .foregroundColor(color)
                     .lineLimit(1)
             }
-            .frame(width: 82)
-            VStack(alignment: .leading, spacing: 4) {
+            .frame(width: 50)
+            VStack(alignment: .leading, spacing: 1) {
                 Text("剩余流量")
-                    .font(.system(size: 11))
+                    .font(.system(size: 8))
                     .foregroundColor(theme.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(remainingNumber)
-                        .font(.system(size: 26, weight: .bold))
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundColor(theme.primary)
                         .lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
                     Text(remainingUnit)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundColor(theme.secondary)
                         .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 }
-                HStack(alignment: .top, spacing: 6) {
+                HStack(alignment: .top, spacing: 5) {
                     singleStat("已用", formatBytes(sub.used))
                     singleStat("总量", sub.total > 0 ? formatBytes(sub.total) : "不限量")
                     singleStat("日均可用", dailyBudgetText)
                 }
                 Text(forecastText)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 8, weight: .semibold))
                     .foregroundColor(forecastColor)
                     .lineLimit(1).minimumScaleFactor(0.65)
                 Text(singleBottomLine)
-                    .font(.system(size: 11))
+                    .font(.system(size: 8))
                     .foregroundColor(sub.stale ? .orange : theme.secondary)
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
-            .padding(10)
+            .padding(6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(theme.cardBG)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     func singleStat(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.system(size: 10)).foregroundColor(theme.secondary).lineLimit(1)
-            Text(value).font(.system(size: 12, weight: .semibold))
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(.system(size: 8)).foregroundColor(theme.secondary).lineLimit(1)
+            Text(value).font(.system(size: 9, weight: .semibold))
                 .foregroundColor(theme.primary).lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

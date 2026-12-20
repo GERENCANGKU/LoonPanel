@@ -22,9 +22,19 @@ struct RiskSitesView: View {
     var risks: [RiskItem]
     @State private var showLoonError = false
 
+    var orderedRisks: [RiskItem] {
+        let order = ["ProxyCheck", "IPApi", "HProxy", "IPRegistry",
+                     "IPPure", "XBuding", "Net.Coffee", "IPFinal"]
+        return risks.sorted {
+            (order.firstIndex(of: $0.name) ?? order.count)
+                < (order.firstIndex(of: $1.name) ?? order.count)
+        }
+    }
+
     var rows: [[RiskItem]] {
-        stride(from: 0, to: risks.count, by: 2).map {
-            Array(risks[$0..<min($0 + 2, risks.count)])
+        let items = orderedRisks
+        return stride(from: 0, to: items.count, by: 2).map {
+            Array(items[$0..<min($0 + 2, items.count)])
         }
     }
 

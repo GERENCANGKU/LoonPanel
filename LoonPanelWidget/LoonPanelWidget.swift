@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 
 struct PanelEntry: TimelineEntry {
     var date: Date
@@ -90,7 +91,7 @@ struct WidgetRiskRow: View {
 struct WidgetServicePill: View {
     var item: ServiceItem
     var height: CGFloat = 18
-    var pillWidth: CGFloat = 72
+    var pillWidth: CGFloat = PillMetrics.width
     var body: some View {
         HStack(spacing: 4) {
             // 复用 ServicePill 的图标映射，只缩小尺寸
@@ -98,20 +99,20 @@ struct WidgetServicePill: View {
                 Image(uiImage: brand)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: min(16, height - 2), height: min(16, height - 2))
+                    .frame(width: 16, height: 16)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color.primary.opacity(0.12))
-                        .frame(width: min(16, height - 2), height: min(16, height - 2))
+                        .frame(width: 16, height: 16)
                     Image(systemName: ServicePill(item: item).iconName)
                         .font(.system(size: 8, weight: .bold))
                         .foregroundColor(.primary)
                 }
             }
             Text(item.name)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: PillMetrics.fontSize, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
@@ -119,6 +120,7 @@ struct WidgetServicePill: View {
                 .frame(width: pillWidth, height: height)
                 .background(item.color)
                 .clipShape(Capsule())
+                .fixedSize()
         }
         .frame(height: height)
     }
@@ -184,21 +186,20 @@ struct LargeView: View {
             let headerH: CGFloat = 76
             let panelHeight = geo.size.height - 22 - headerH - 8
             let contentHeight = panelHeight - 16 - titleHeight - titleGap
-            // pill 高度封顶 18，与中号对应；多余高度摊到行距，两栏仍等高对齐
-            let rowHeight = min(18, max(14, (contentHeight - CGFloat(aiRows - 1) * 3) / CGFloat(aiRows)))
+            // pill 固定 66×18，AI 与流媒体完全同尺寸（以流媒体为准）；多余高度摊到行距
+            let rowHeight = min(PillMetrics.height, max(14, (contentHeight - CGFloat(aiRows - 1) * 3) / CGFloat(aiRows)))
             let aiSpacing = aiRows > 1
                 ? max(3, (contentHeight - CGFloat(aiRows) * rowHeight) / CGFloat(aiRows - 1))
                 : 3
             let streamSpacing = streamRows > 1
                 ? (contentHeight - CGFloat(streamRows) * rowHeight) / CGFloat(streamRows - 1)
                 : 0
-            // 宽度精确计算：AI 面板占 39%，流媒体 pill 按剩余宽度反推，不溢出右栏
+            // AI 面板占 39%；两边 pill 同为固定宽，不按栏宽拉伸，余量靠对齐/间距吸收
             let innerW = geo.size.width - 22
             let aiPanelW = innerW * 0.39
             let streamPanelW = innerW - aiPanelW - 8
-            let iconW = min(16, rowHeight - 2) + 4
-            let aiPillW = aiPanelW - 16 - iconW
-            let streamPillW = (streamPanelW - 16 - 5) / 2 - iconW
+            let aiPillW = PillMetrics.width
+            let streamPillW = PillMetrics.width
             VStack(alignment: .leading, spacing: 8) {
                 LargeHeaderView(data: data, mask: Store.maskIP, compact: true)
                     .frame(height: headerH, alignment: .top)
@@ -300,9 +301,90 @@ struct SubEntry: TimelineEntry {
     var diagnostics: String = ""
 }
 
-struct SubProvider: TimelineProvider {
-    func cachedSubs() -> [SubInfo] {
-        // 优先 App 写入的快照：4 个订阅时小组件自己读配置/抓取失败也不会变空白
+// 可配置小组件：企业签可能剥离 App Group，App 与小组件无共享通道，
+// 链接改填在「编辑小组件」参数里，小组件自己抓取，不依赖共享容器。
+struct SubWidgetIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "订阅流量"
+    static var description = IntentDescription("填写订阅链接，小组件自己抓取流量")
+    @Parameter(title: "订阅1名称") var name1: String?
+    @Parameter(title: "订阅1链接") var url1: String?
+    @Parameter(title: "订阅2名称") var name2: String?
+    @Parameter(title: "订阅2链接") var url2: String?
+    @Parameter(title: "订阅3名称") var name3: String?
+    @Parameter(title: "订阅3链接") var url3: String?
+    @Parameter(title: "订阅4名称") var name4: String?
+    @Parameter(title: "订阅4链接") var url4: String?
+    init() {}
+    var configs: [SubConfig] {
+        let pairs = [(name1, url1), (name2, url2), (name3, url3), (name4, url4)]
+        return pairs.enumerated().compactMap { i, pair in
+            let url = (pair.1 ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !url.isEmpty else { return nil }
+            let name = (pair.0 ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return SubConfig(name: name.isEmpty ? "订阅 \(i + 1)" : name, url: url)
+        }
+    }
+}
+
+struct SubProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> SubEntry {
+        SubEntry(date: Date(), subs: cachedSubs(configs: []),
+                 diagnostics: Store.subWidgetDiagnostics())
+    }
+    func snapshot(for configuration: SubWidgetIntent, in context: Context) async -> SubEntry {
+        SubEntry(date: Date(), subs: cachedSubs(configs: configuration.configs),
+                 diagnostics: Store.subWidgetDiagnostics())
+    }
+    func timeline(for configuration: SubWidgetIntent, in context: Context) async -> Timeline<SubEntry> {
+        // 参数填了链接就用参数自抓取；没填走 App Group 快照/配置（共享可用时）
+        let paramConfigs = configuration.configs
+        let configs = paramConfigs.isEmpty
+            ? Store.loadSubConfigs().filter {
+                !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            : paramConfigs
+        var subs = cachedSubs(configs: paramConfigs)
+        let stale = subs.isEmpty || subs.contains {
+            !$0.ok || Date().timeIntervalSince($0.updatedAt) > 1800
+        }
+        if stale && !configs.isEmpty {
+            // 并行刷新各订阅，单个失败保留缓存卡片；
+            // 7 天历史经 Fetcher 存小组件自己的 defaults，柱状图照常
+            let fetched = await withTaskGroup(of: (Int, SubInfo).self) { group in
+                for (i, cfg) in configs.enumerated() {
+                    group.addTask { (i, await Fetcher.subInfo(config: cfg)) }
+                }
+                var out: [(Int, SubInfo)] = []
+                for await item in group { out.append(item) }
+                return out.sorted { $0.0 < $1.0 }.map { $0.1 }
+            }
+            if fetched.contains(where: { $0.ok }) {
+                subs = fetched.enumerated().map { i, item in
+                    if item.ok { return item }
+                    return i < subs.count ? subs[i] : item
+                }
+            } else if subs.isEmpty {
+                subs = fetched
+            }
+        }
+        let next = Date().addingTimeInterval(1800)
+        return Timeline(entries: [SubEntry(date: Date(), subs: subs,
+                                           diagnostics: Store.subWidgetDiagnostics())],
+                        policy: .after(next))
+    }
+    func cachedSubs(configs: [SubConfig]) -> [SubInfo] {
+        if !configs.isEmpty {
+            return configs.map { cfg in
+                if var cached = Store.loadSubInfo(
+                    url: cfg.url.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                    cached.name = cfg.name
+                    return cached
+                }
+                var placeholder = SubInfo(name: cfg.name)
+                placeholder.loading = true
+                return placeholder
+            }
+        }
+        // 没填参数：优先 App 写入的快照，其次共享配置的缓存
         let snapshot = Store.loadSubWidgetSnapshot()
         if !snapshot.isEmpty { return snapshot }
         return Store.loadSubConfigs()
@@ -311,42 +393,6 @@ struct SubProvider: TimelineProvider {
                 Store.loadSubInfo(url: cfg.url.trimmingCharacters(in: .whitespacesAndNewlines))
                     ?? SubInfo(name: cfg.name.isEmpty ? "订阅" : cfg.name)
             }
-    }
-    func placeholder(in context: Context) -> SubEntry {
-        SubEntry(date: Date(), subs: cachedSubs(), diagnostics: Store.subWidgetDiagnostics())
-    }
-    func getSnapshot(in context: Context, completion: @escaping (SubEntry) -> Void) {
-        completion(SubEntry(date: Date(), subs: cachedSubs(), diagnostics: Store.subWidgetDiagnostics()))
-    }
-    func getTimeline(in context: Context, completion: @escaping (Timeline<SubEntry>) -> Void) {
-        Task {
-            let configs = Store.loadSubConfigs()
-                .filter { !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            var subs = cachedSubs()
-            let stale = subs.isEmpty || subs.contains {
-                !$0.ok || Date().timeIntervalSince($0.updatedAt) > 1800
-            }
-            if stale && !configs.isEmpty {
-                // 并行刷新各订阅，单个失败保留缓存卡片
-                let fetched = await withTaskGroup(of: (Int, SubInfo).self) { group in
-                    for (i, cfg) in configs.enumerated() {
-                        group.addTask { (i, await Fetcher.subInfo(config: cfg)) }
-                    }
-                    var out: [(Int, SubInfo)] = []
-                    for await item in group { out.append(item) }
-                    return out.sorted { $0.0 < $1.0 }.map { $0.1 }
-                }
-                if fetched.contains(where: { $0.ok }) {
-                    // 逐项合并：抓失败的保留快照/缓存卡，绝不整表变空
-                    subs = fetched.enumerated().map { i, item in
-                        if item.ok { return item }
-                        return i < subs.count ? subs[i] : item
-                    }
-                }
-            }
-            let next = Date().addingTimeInterval(1800)
-            completion(Timeline(entries: [SubEntry(date: Date(), subs: subs, diagnostics: Store.subWidgetDiagnostics())], policy: .after(next)))
-        }
     }
 }
 
@@ -372,48 +418,48 @@ struct SubWidgetCard: View {
 
     // 1 订阅小组件参考排版：左圆环+剩%，右白卡
     var singleLayout: some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(spacing: 4) {
+        HStack(alignment: .center, spacing: 6) {
+            VStack(spacing: 2) {
                 ZStack {
-                    Circle().stroke(color.opacity(0.22), lineWidth: 8)
+                    Circle().stroke(color.opacity(0.22), lineWidth: 5)
                     Circle().trim(from: 0, to: max(0.001, sub.remainRatio))
-                        .stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                        .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
-                .frame(width: 64, height: 64)
+                .frame(width: 42, height: 42)
                 Text("剩 \(Int((sub.remainRatio * 100).rounded()))%")
-                    .font(.system(size: 11, weight: .semibold)).foregroundColor(color).lineLimit(1)
+                    .font(.system(size: 9, weight: .semibold)).foregroundColor(color).lineLimit(1)
             }
-            .frame(width: 74)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("剩余流量").font(.system(size: 10)).foregroundColor(theme.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(remainingNumber).font(.system(size: 24, weight: .bold))
+            .frame(width: 50)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("剩余流量").font(.system(size: 8)).foregroundColor(theme.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(remainingNumber).font(.system(size: 16, weight: .bold))
                         .foregroundColor(theme.primary).lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
-                    Text(remainingUnit).font(.system(size: 11, weight: .semibold))
+                    Text(remainingUnit).font(.system(size: 9, weight: .semibold))
                         .foregroundColor(theme.secondary).lineLimit(1)
                 }
-                HStack(alignment: .top, spacing: 6) {
+                HStack(alignment: .top, spacing: 5) {
                     singleStat("已用", formatBytes(sub.used))
                     singleStat("总量", sub.total > 0 ? formatBytes(sub.total) : "不限量")
                     singleStat("日均可用", dailyBudgetText)
                 }
-                Text(singleBottomLine).font(.system(size: 10))
+                Text(singleBottomLine).font(.system(size: 8))
                     .foregroundColor(sub.stale ? .orange : theme.secondary)
                     .lineLimit(1).minimumScaleFactor(0.55)
             }
-            .padding(8)
+            .padding(6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(theme.cardBG)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
         }
-        .frame(width: cardWidth ?? side, height: side, alignment: .leading)
+        .frame(width: cardWidth ?? side, height: side, alignment: .center)
     }
 
     func singleStat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.system(size: 9)).foregroundColor(theme.secondary).lineLimit(1)
-            Text(value).font(.system(size: 11, weight: .semibold))
+            Text(label).font(.system(size: 7)).foregroundColor(theme.secondary).lineLimit(1)
+            Text(value).font(.system(size: 9, weight: .semibold))
                 .foregroundColor(theme.primary).lineLimit(1).minimumScaleFactor(0.55)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -719,7 +765,7 @@ struct SubWidgetView: View {
                 .frame(height: 18)
                 if subs.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("还没有填写订阅，打开 App 在设置里填写订阅链接。")
+                        Text("长按小组件，点「编辑小组件」填写订阅链接。")
                             .font(.system(size: 12))
                             .foregroundColor(theme.primary.opacity(0.85))
                         if !entry.diagnostics.isEmpty {
@@ -765,11 +811,13 @@ struct SubWidgetView: View {
 
 struct SubWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "LoonPanelSubWidget", provider: SubProvider()) { entry in
+        AppIntentConfiguration(kind: "LoonPanelSubWidget",
+                               intent: SubWidgetIntent.self,
+                               provider: SubProvider()) { entry in
             SubWidgetView(entry: entry)
         }
         .configurationDisplayName("订阅流量")
-        .description("订阅剩余流量、百分比与到期")
+        .description("长按编辑小组件填写订阅链接，显示剩余流量、百分比与到期")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
