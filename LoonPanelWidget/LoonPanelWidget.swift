@@ -128,7 +128,7 @@ struct MediumView: View {
     var data: PanelData
     var body: some View {
         GeometryReader { geo in
-            // 精确计算：内边距 8*2 + 头部 48 + 段间距 3*2
+            // 精确计算：上下内边距 7+9 + 头部 48 + 段间距 3*2
             // 剩余高度分给双栈 2 行 + 风险 4 行（行距 3 / 2），刚好填满不截断
             let headerH: CGFloat = 48
             let avail = geo.size.height - 16 - headerH - 6 - 3 - 6
@@ -161,7 +161,9 @@ struct MediumView: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            .padding(8)
+            .padding(.top, 7)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 9)
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
     }
@@ -178,17 +180,17 @@ struct LargeView: View {
         let aiRows = max(1, data.ai.count)
         let streamRows = max(1, (data.stream.count + 1) / 2)
         return GeometryReader { geo in
-            // 精确计算：内边距 12*2 + 头部 76 + 段间距 8 = 面板可用高
+            // 精确计算：内边距 11*2 + 头部 76 + 段间距 8 = 面板可用高
             // 面板内边距 8*2 + 标题 16 + 间距 6，剩余分给 AI 行，刚好填满
             let headerH: CGFloat = 76
-            let panelHeight = geo.size.height - 24 - headerH - 8
+            let panelHeight = geo.size.height - 22 - headerH - 8
             let contentHeight = panelHeight - 16 - titleHeight - titleGap
             let rowHeight = max(16, (contentHeight - CGFloat(aiRows - 1) * aiSpacing) / CGFloat(aiRows))
             let streamSpacing = streamRows > 1
                 ? (contentHeight - CGFloat(streamRows) * rowHeight) / CGFloat(streamRows - 1)
                 : 0
             // 宽度精确计算：AI 面板占 39%，流媒体 pill 按剩余宽度反推，不溢出右栏
-            let innerW = geo.size.width - 24
+            let innerW = geo.size.width - 22
             let aiPanelW = innerW * 0.39
             let streamPanelW = innerW - aiPanelW - 8
             let iconW = min(18, rowHeight - 2) + 4
@@ -246,7 +248,7 @@ struct LargeView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
             }
-            .padding(12)
+            .padding(11)
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
     }
@@ -283,5 +285,6 @@ struct LoonPanelWidget: Widget {
         .configurationDisplayName("LoonPanel")
         .description("出口 IP、风险检测与服务可用情况")
         .supportedFamilies([.systemMedium, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
