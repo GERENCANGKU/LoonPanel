@@ -13,6 +13,10 @@ enum RiskSite {
         case "IPRegistry": return URL(string: "https://ipregistry.co/")!
         case "Net.Coffee": return URL(string: "https://ip.net.coffee/")!
         case "IPFinal": return URL(string: "https://ipfinal.com/")!
+        case "IP透视": return URL(string: "https://www.iptoushi.com/")!
+        case "IPX": return URL(string: "https://ipx.al/")!
+        case "CleanIP": return URL(string: "https://cleanip.io/")!
+        case "IP.SB": return URL(string: "https://ip.sb/")!
         default: return URL(string: "about:blank")!
         }
     }
@@ -31,8 +35,15 @@ struct RiskSitesView: View {
         }
     }
 
+    // 只打开网页的额外站点，不带风险分数。
+    var extraSites: [RiskItem] {
+        ["IP透视", "IPX", "CleanIP", "IP.SB"].map {
+            RiskItem(name: $0, text: "", level: 4)
+        }
+    }
+
     var rows: [[RiskItem]] {
-        let items = orderedRisks
+        let items = orderedRisks + extraSites
         return stride(from: 0, to: items.count, by: 2).map {
             Array(items[$0..<min($0 + 2, items.count)])
         }
@@ -47,7 +58,7 @@ struct RiskSitesView: View {
                             NavigationLink {
                                 WebPageView(title: item.name, url: RiskSite.url(for: item.name))
                             } label: {
-                                Text("\(item.name) · \(item.text)")
+                                Text(item.text.isEmpty ? item.name : "\(item.name) · \(item.text)")
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundColor(.white)
                                     .lineLimit(1)

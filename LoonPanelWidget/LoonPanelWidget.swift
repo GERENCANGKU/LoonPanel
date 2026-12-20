@@ -408,7 +408,7 @@ struct SubWidgetCard: View {
     var theme: SubTheme { SubTheme(colorScheme) }
     // 与 App 紧凑卡同一套内容：状态/剩余/进度条/7天柱状图+今日/预计/到期。
     // 2 个时卡边大、字号放大填满；4 个时卡边小、整体缩放压缩，柱状图保留不截断。
-    var k: CGFloat { gaugeMode ? min(1.05, side / 118) : min(1.18, side / 99) }
+    var k: CGFloat { gaugeMode ? min(0.78, side / 150) : min(0.88, side / 125) }
     var body: some View {
         if wide && sub.ok {
             singleLayout
@@ -422,23 +422,23 @@ struct SubWidgetCard: View {
         HStack(alignment: .center, spacing: 6) {
             // 圆环本身与右白卡垂直居中；「剩%」悬浮在圆环下方，不参与居中计算
             ZStack {
-                Circle().stroke(color.opacity(0.22), lineWidth: 5)
+                Circle().stroke(color.opacity(0.22), lineWidth: 4)
                 Circle().trim(from: 0, to: max(0.001, sub.remainRatio))
-                    .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-            .frame(width: 42, height: 42)
+            .frame(width: 34, height: 34)
             .overlay(alignment: .bottom) {
                 Text("剩 \(Int((sub.remainRatio * 100).rounded()))%")
                     .font(.system(size: 9, weight: .semibold)).foregroundColor(color).lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .offset(y: 13)
             }
-            .frame(width: 50)
+            .frame(width: 42)
             VStack(alignment: .leading, spacing: 1) {
                 Text("剩余流量").font(.system(size: 8)).foregroundColor(theme.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(remainingNumber).font(.system(size: 16, weight: .bold))
+                    Text(remainingNumber).font(.system(size: 13, weight: .bold))
                         .foregroundColor(theme.primary).lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
                     Text(remainingUnit).font(.system(size: 9, weight: .semibold))
                         .foregroundColor(theme.secondary).lineLimit(1)
@@ -470,7 +470,7 @@ struct SubWidgetCard: View {
     }
 
     var singleBottomLine: String {
-        var parts: [String] = [expireShort == "长期" ? "长期有效" : expireShort]
+        var parts: [String] = [expireShort]
         if sub.nodeCount > 0 { parts.append("\(sub.nodeCount) 节点") }
         parts.append("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
         if sub.stale { parts.append("缓存") }
@@ -485,22 +485,25 @@ struct SubWidgetCard: View {
         return formatBytes(sub.remaining / Int64(days))
     }
 
-    // 2 订阅半圆仪表
+    // 2 订阅半圆仪表：圆内缩半个线宽+1，描边不超出框被削平；顶部留 3 与状态标签拉开
     var gauge: some View {
         VStack(spacing: 0) {
             ZStack {
                 Circle().trim(from: 0.5, to: 1.0)
-                    .stroke(color.opacity(0.22), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .stroke(color.opacity(0.22), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 Circle().trim(from: 0.5, to: 0.5 + 0.5 * max(0.001, sub.remainRatio))
-                    .stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
             }
-            .frame(width: 52, height: 52)
-            .frame(height: 30, alignment: .top)
+            .padding(4)
+            .frame(width: 38, height: 38)
+            .frame(height: 23, alignment: .top)
             .clipped()
             Text("\(Int((sub.remainRatio * 100).rounded()))%")
-                .font(.system(size: 11, weight: .bold)).foregroundColor(color).lineLimit(1)
+                .font(.system(size: 10, weight: .bold)).foregroundColor(color).lineLimit(1)
+                .frame(width: 46, alignment: .center)
         }
-        .frame(width: 56)
+        .padding(.top, 3)
+        .frame(width: 46)
     }
 
     var cardBody: some View {
@@ -689,9 +692,9 @@ struct SubWidgetCard: View {
         guard let seconds = expireSeconds else { return nil }
         return Int(seconds / 86400)
     }
-    // 与 App 紧凑卡同一口径：到期 X 小时 / 到期 X 天 / 长期
+    // 与 App 紧凑卡同一口径：到期 X 小时 / 到期 X 天 / 到期 --（未知不误报长期）
     var expireShort: String {
-        guard let seconds = expireSeconds else { return "长期" }
+        guard let seconds = expireSeconds else { return "到期 --" }
         if seconds <= 0 { return "已到期" }
         if seconds < 86400 { return "到期 \(max(1, Int(ceil(seconds / 3600)))) 小时" }
         return "到期 \(Int(seconds / 86400)) 天"
@@ -722,7 +725,7 @@ struct SubWidgetCard: View {
 
     var expireLine: String {
         if !gaugeMode { return expireShort }
-        var parts: [String] = [expireShort == "长期" ? "长期有效" : expireShort]
+        var parts: [String] = [expireShort]
         if let r = resetDays { parts.append(r == 0 ? "今日重置" : "\(r) 天后重置") }
         else if gaugeMode { parts.append("不重置") }
         return parts.joined(separator: " · ")
@@ -779,7 +782,7 @@ struct SubWidgetView: View {
                         .font(.system(size: 12))
                         .foregroundColor(Color(red: 0.75, green: 0.35, blue: 0.95))
                     Text(subs.count == 1 && !subs[0].name.isEmpty ? subs[0].name : "订阅流量")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .foregroundColor(theme.primary)
                     Spacer()
                     if let latest = subs.map({ $0.updatedAt }).max() {
@@ -811,7 +814,7 @@ struct SubWidgetView: View {
                                           cardWidth: colW, wide: subs.count == 1, gaugeMode: subs.count == 2)
                         }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 }
             }
             .padding(.horizontal, 10)
