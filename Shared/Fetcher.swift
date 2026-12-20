@@ -830,13 +830,29 @@ enum Fetcher {
         for part in header.split(separator: ";") {
             let kv = part.split(separator: "=", maxSplits: 1)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
-            guard kv.count == 2, let number = Double(kv[1]) else { continue }
+            guard kv.count == 2 else { continue }
+            let key = kv[0].lowercased()
+            if ["expire", "expiry", "expires", "expire_time", "expiration"].contains(key) {
+                // expire 可能是秒/毫秒时间戳，也可能是日期字符串；解析不到保持 0 显示「到期 --」，不误报长期
+                if let number = Double(kv[1]), number > 0 {
+                    expire = Int64(number)
+                } else if let re = try? NSRegularExpression(pattern: "([12]\\d{3})[-/.](\\d{1,2})[-/.](\\d{1,2})"),
+                          let m = re.firstMatch(in: kv[1], range: NSRange(kv[1].startIndex..., in: kv[1])),
+                          let ry = Range(m.range(at: 1), in: kv[1]),
+                          let rm = Range(m.range(at: 2), in: kv[1]),
+                          let rd = Range(m.range(at: 3), in: kv[1]),
+                          let date = Calendar.current.date(from: DateComponents(
+                              year: Int(kv[1][ry]), month: Int(kv[1][rm]), day: Int(kv[1][rd]))) {
+                    expire = Int64(date.timeIntervalSince1970)
+                }
+                continue
+            }
+            guard let number = Double(kv[1]) else { continue }
             let v = Int64(number)
-            switch kv[0].lowercased() {
+            switch key {
             case "upload": up = v; found = true
             case "download": down = v; found = true
             case "total": total = v; found = true
-            case "expire": expire = v
             default: break
             }
         }
