@@ -755,6 +755,7 @@ struct SubCardView: View {
                     gauge
                 }
                 .frame(height: 50)
+                Spacer(minLength: 0)
                 HStack(alignment: .bottom, spacing: 6) {
                     bars
                     Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")

@@ -546,6 +546,30 @@ struct SubWidgetCard: View {
                     gauge
                 }
                 .frame(height: 42 * k)
+                Spacer(minLength: 0)
+                HStack(alignment: .bottom, spacing: 4) {
+                    bars
+                    Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
+                        .font(.system(size: 9.5 * k))
+                        .foregroundColor(theme.primary.opacity(0.85))
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .layoutPriority(1)
+                }
+                .frame(height: 13 * k, alignment: .bottom)
+                Text("日均可用 \(dailyBudgetText)")
+                    .font(.system(size: 10 * k)).foregroundColor(theme.primary.opacity(0.75))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(height: 11 * k, alignment: .leading)
+                Text(forecastText)
+                    .font(.system(size: 10 * k, weight: .semibold))
+                    .foregroundColor(forecastColor)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(height: 11 * k, alignment: .leading)
+                Text(sub.stale ? "刷新失败（缓存）" : expireLine)
+                    .font(.system(size: 10 * k))
+                    .foregroundColor(sub.stale ? .orange : theme.tertiary)
+                    .lineLimit(1).minimumScaleFactor(0.55)
+                    .frame(height: 11 * k, alignment: .leading)
             } else if sub.ok {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(remainingNumber)
