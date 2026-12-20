@@ -826,16 +826,27 @@ enum Fetcher {
 
     static func parseSubHeader(_ header: String, into info: inout SubInfo) -> Bool {
         var up: Int64 = 0, down: Int64 = 0, total: Int64 = 0, expire: Int64 = 0
+        var expireIsLongTerm = false
         var found = false
         for part in header.split(separator: ";") {
             let kv = part.split(separator: "=", maxSplits: 1)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
             guard kv.count == 2 else { continue }
             let key = kv[0].lowercased()
-            if ["expire", "expiry", "expires", "expire_time", "expiration"].contains(key) {
+            if ["expire", "expiry", "expires", "expire_time", "expiration", "expire_at", "expired_at", "expiry_time", "expiration_time", "end_time", "valid_until"].contains(key) {
                 // expire 可能是秒/毫秒时间戳，也可能是日期字符串；解析不到保持 0 显示「到期 --」，不误报长期
-                if let number = Double(kv[1]), number > 0 {
-                    expire = Int64(number)
+                if let number = Double(kv[1]) {
+                    if number > 0 {
+                        expire = Int64(number)
+                        expireIsLongTerm = false
+                    } else {
+                        // 头里明确写 expire=0 是长期有效（Egern 口径），与缺失区分
+                        expire = 0
+                        expireIsLongTerm = true
+                    }
+                } else if ["长期", "永久", "不限", "never", "permanent", "unlimited"].contains(where: { kv[1].lowercased().contains($0) }) {
+                    expire = 0
+                    expireIsLongTerm = true
                 } else if let re = try? NSRegularExpression(pattern: "([12]\\d{3})[-/.](\\d{1,2})[-/.](\\d{1,2})"),
                           let m = re.firstMatch(in: kv[1], range: NSRange(kv[1].startIndex..., in: kv[1])),
                           let ry = Range(m.range(at: 1), in: kv[1]),
@@ -844,6 +855,7 @@ enum Fetcher {
                           let date = Calendar.current.date(from: DateComponents(
                               year: Int(kv[1][ry]), month: Int(kv[1][rm]), day: Int(kv[1][rd]))) {
                     expire = Int64(date.timeIntervalSince1970)
+                    expireIsLongTerm = false
                 }
                 continue
             }
@@ -860,6 +872,7 @@ enum Fetcher {
         info.used = up + down
         info.total = total
         info.expire = expire > 1000000000000 ? expire / 1000 : expire
+        info.expireIsLongTerm = expireIsLongTerm && info.expire <= 0
         info.ok = true
         return true
     }
@@ -893,6 +906,10 @@ enum Fetcher {
            let date = Calendar.current.date(from: DateComponents(
                year: Int(body[ry]), month: Int(body[rm]), day: Int(body[rd]))) {
             info.expire = Int64(date.timeIntervalSince1970)
+            info.expireIsLongTerm = false
+        } else if ["长期有效", "永久有效", "永不过期", "不限时"].contains(where: { body.contains($0) }) {
+            info.expire = 0
+            info.expireIsLongTerm = true
         }
         info.ok = true
         return true

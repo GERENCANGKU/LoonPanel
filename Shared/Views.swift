@@ -1,10 +1,14 @@
 import SwiftUI
 
-// pill 统一尺寸：风险分数、AI、流媒体同宽同高；双栈保持两列等分、高度一致。
+// pill 尺寸：风险分数、流媒体 66×18；AI 长度不变、高度略缩小为 66×17。
 enum PillMetrics {
     static let width: CGFloat = 66
     static let height: CGFloat = 18
     static let fontSize: CGFloat = 9
+    static let aiWidth: CGFloat = 66
+    static let aiHeight: CGFloat = 17
+    static let aiFontSize: CGFloat = 8.8
+    static let aiIconSize: CGFloat = 15
 }
 
 

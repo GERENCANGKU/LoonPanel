@@ -189,17 +189,19 @@ struct LargeView: View {
             let panelHeight = geo.size.height - 22 - headerH - 8
             let contentHeight = panelHeight - 16 - titleHeight - titleGap
             let rowHeight = min(PillMetrics.height, max(14, (contentHeight - CGFloat(aiRows - 1) * 3) / CGFloat(aiRows)))
+            // AI pill 长度不变、高度略缩小 66×17，流媒体保持 66×18；AI 行距拉开填满等高
+            let aiRowHeight = min(PillMetrics.aiHeight, rowHeight)
             let aiSpacing = aiRows > 1
-                ? max(3, (contentHeight - CGFloat(aiRows) * rowHeight) / CGFloat(aiRows - 1))
+                ? max(3, (contentHeight - CGFloat(aiRows) * aiRowHeight) / CGFloat(aiRows - 1))
                 : 3
             let streamSpacing = streamRows > 1
                 ? (contentHeight - CGFloat(streamRows) * rowHeight) / CGFloat(streamRows - 1)
                 : 0
-            // AI 面板占 39%；两边 pill 同为固定宽，不按栏宽拉伸，余量靠对齐/间距吸收
+            // AI 面板占 39%；两边 pill 固定宽，不按栏宽拉伸，余量靠对齐/间距吸收
             let innerW = geo.size.width - 22
             let aiPanelW = innerW * 0.39
             let streamPanelW = innerW - aiPanelW - 8
-            let aiPillW = PillMetrics.width
+            let aiPillW = PillMetrics.aiWidth
             let streamPillW = PillMetrics.width
             VStack(alignment: .leading, spacing: 8) {
                 LargeHeaderView(data: data, mask: Store.maskIP, compact: true)
@@ -215,7 +217,7 @@ struct LargeView: View {
                         }
                         .frame(height: titleHeight)
                         VStack(spacing: aiSpacing) {
-                            ForEach(data.ai) { WidgetServicePill(item: $0, height: rowHeight, pillWidth: aiPillW) }
+                            ForEach(data.ai) { WidgetServicePill(item: $0, height: aiRowHeight, pillWidth: aiPillW, fontSize: PillMetrics.aiFontSize, iconSize: PillMetrics.aiIconSize) }
                         }
                         .frame(height: contentHeight, alignment: .top)
                     }
@@ -404,11 +406,16 @@ struct SubWidgetCard: View {
     var cardWidth: CGFloat? = nil
     var wide: Bool = false
     var gaugeMode: Bool = false
+    var count: Int = 3
     @Environment(\.colorScheme) private var colorScheme
     var theme: SubTheme { SubTheme(colorScheme) }
-    // 与 App 紧凑卡同一套内容：状态/剩余/进度条/7天柱状图+今日/预计/到期。
-    // 2 个时卡边大、字号放大填满；4 个时卡边小、整体缩放压缩，柱状图保留不截断。
-    var k: CGFloat { gaugeMode ? min(0.78, side / 150) : min(0.88, side / 125) }
+    // 与 App 紧凑卡同一套内容：状态/剩余/进度条/7天柱状图+今日/日均/预计/到期。
+    // 2 个时卡边大、字号放大填满；3/4 个按卡边反推缩放填满卡高（内容约 103.5k+7），
+    // 不再封顶 0.88 留底部大空白；4 个卡窄，缩放上限低一档防横向溢出。
+    var k: CGFloat {
+        if gaugeMode { return min(0.84, side / 148) }
+        return count >= 4 ? min(0.80, side / 118) : min(1.08, side / 112)
+    }
     var body: some View {
         if wide && sub.ok {
             singleLayout
@@ -485,29 +492,29 @@ struct SubWidgetCard: View {
         return formatBytes(sub.remaining / Int64(days))
     }
 
-    // 2 订阅半圆仪表：圆内缩半个线宽+1，描边不超出框被削平；顶部留 3 与状态标签拉开
+    // 2 订阅半圆仪表：放大一档并靠右贴卡内边距；圆内缩半个线宽+1，描边不超出框被削平；顶部留 3 与状态标签拉开
     var gauge: some View {
         VStack(spacing: 0) {
             ZStack {
                 Circle().trim(from: 0.5, to: 1.0)
-                    .stroke(color.opacity(0.22), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .stroke(color.opacity(0.22), style: StrokeStyle(lineWidth: 7, lineCap: .round))
                 Circle().trim(from: 0.5, to: 0.5 + 0.5 * max(0.001, sub.remainRatio))
-                    .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
             }
-            .padding(4)
-            .frame(width: 38, height: 38)
-            .frame(height: 23, alignment: .top)
+            .padding(4.5)
+            .frame(width: 52, height: 52)
+            .frame(height: 30, alignment: .top)
             .clipped()
             Text("\(Int((sub.remainRatio * 100).rounded()))%")
-                .font(.system(size: 10, weight: .bold)).foregroundColor(color).lineLimit(1)
-                .frame(width: 46, alignment: .center)
+                .font(.system(size: 12, weight: .bold)).foregroundColor(color).lineLimit(1)
+                .frame(width: 52, alignment: .center)
         }
         .padding(.top, 3)
-        .frame(width: 46)
+        .frame(width: 52, alignment: .trailing)
     }
 
     var cardBody: some View {
-        VStack(alignment: .leading, spacing: 2 * k) {
+        VStack(alignment: .leading, spacing: 1.2 * k) {
             HStack(spacing: 4) {
                 Circle().fill(color).frame(width: 6, height: 6)
                 Text(sub.name.isEmpty ? "订阅" : sub.name)
@@ -548,8 +555,9 @@ struct SubWidgetCard: View {
                     Spacer(minLength: 0)
                     gauge
                 }
-                .frame(height: 42 * k)
-                Spacer(minLength: 0)
+                .frame(height: 48)
+                // 剩余高度分到各行之间均匀分布，不再堆成中间一整行空白
+                Spacer(minLength: 1)
                 HStack(alignment: .bottom, spacing: 4) {
                     bars
                     Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
@@ -559,15 +567,18 @@ struct SubWidgetCard: View {
                         .layoutPriority(1)
                 }
                 .frame(height: 13 * k, alignment: .bottom)
+                Spacer(minLength: 1)
                 Text("日均可用 \(dailyBudgetText)")
                     .font(.system(size: 10 * k)).foregroundColor(theme.primary.opacity(0.75))
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .frame(height: 11 * k, alignment: .leading)
+                Spacer(minLength: 1)
                 Text(forecastText)
                     .font(.system(size: 10 * k, weight: .semibold))
                     .foregroundColor(forecastColor)
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .frame(height: 11 * k, alignment: .leading)
+                Spacer(minLength: 1)
                 Text(sub.stale ? "刷新失败（缓存）" : expireLine)
                     .font(.system(size: 10 * k))
                     .foregroundColor(sub.stale ? .orange : theme.tertiary)
@@ -597,6 +608,8 @@ struct SubWidgetCard: View {
                     }
                 }
                 .frame(height: max(3, 3.5 * k))
+                // 剩余高度均匀分到各行之间；柱状图与进度条至少拉开 4，不顶线
+                Spacer(minLength: 4)
                 HStack(alignment: .bottom, spacing: 4) {
                     bars
                     Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
@@ -605,7 +618,7 @@ struct SubWidgetCard: View {
                         .lineLimit(1).minimumScaleFactor(0.55)
                         .layoutPriority(1)
                 }
-                .frame(height: 13 * k, alignment: .bottom)
+                .frame(height: 14 * k, alignment: .bottom)
                 if wide {
                     // 1 个宽卡：已用一行，预计与到期横向铺开利用宽度
                     Text("已用 \(formatBytes(sub.used)) / \(sub.total > 0 ? formatBytes(sub.total) : "不限量")")
@@ -626,24 +639,26 @@ struct SubWidgetCard: View {
                     }
                     .frame(height: 11 * k)
                 } else {
-                    if gaugeMode {
-                        Text("日均可用 \(dailyBudgetText)")
-                            .font(.system(size: 10 * k)).foregroundColor(theme.primary.opacity(0.75))
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                            .frame(height: 11 * k, alignment: .leading)
-                    }
+                    // 3/4 个补日均行填满卡高，与 2 个口径一致
+                    Spacer(minLength: 1)
+                    Text("日均可用 \(dailyBudgetText)")
+                        .font(.system(size: 10 * k)).foregroundColor(theme.primary.opacity(0.75))
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(height: 11 * k, alignment: .leading)
+                    Spacer(minLength: 1)
                     Text(forecastText)
                         .font(.system(size: 10 * k, weight: .semibold))
                         .foregroundColor(forecastColor)
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(height: 11 * k, alignment: .leading)
+                    Spacer(minLength: 1)
+                    // 到期行贴卡底，不再留尾部 Spacer 堆底部空白
                     Text(sub.stale ? "刷新失败（缓存）" : expireLine)
                         .font(.system(size: 10 * k))
                         .foregroundColor(sub.stale ? .orange : theme.tertiary)
                         .lineLimit(1).minimumScaleFactor(0.55)
                         .frame(height: 11 * k, alignment: .leading)
                 }
-                Spacer(minLength: 0)
             } else {
                 Text("未获取到流量")
                     .font(.system(size: 11 * k))
@@ -652,7 +667,7 @@ struct SubWidgetCard: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(6 * k)
+        .padding(5 * k)
         .frame(width: cardWidth ?? side, height: side, alignment: .topLeading)
         .background(theme.cardBG)
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -667,9 +682,10 @@ struct SubWidgetCard: View {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(color.opacity(value < 0 ? 0.15 : (index == 6 ? 1 : 0.55)))
                     .frame(width: max(3, 4.5 * k),
-                           height: value <= 0 ? 3 : max(4, 13 * k * CGFloat(value) / CGFloat(maxValue)))
+                           height: value <= 0 ? 3 : max(4, 12 * k * CGFloat(value) / CGFloat(maxValue)))
             }
         }
+        // 柱高封顶 12k、框高 13k，顶部留 1k 不顶进度线
         .frame(height: 13 * k, alignment: .bottomLeading)
     }
 
@@ -692,13 +708,8 @@ struct SubWidgetCard: View {
         guard let seconds = expireSeconds else { return nil }
         return Int(seconds / 86400)
     }
-    // 与 App 紧凑卡同一口径：到期 X 小时 / 到期 X 天 / 到期 --（未知不误报长期）
-    var expireShort: String {
-        guard let seconds = expireSeconds else { return "到期 --" }
-        if seconds <= 0 { return "已到期" }
-        if seconds < 86400 { return "到期 \(max(1, Int(ceil(seconds / 3600)))) 小时" }
-        return "到期 \(Int(seconds / 86400)) 天"
-    }
+    // 与 App 同一口径：到期 yyyy-MM-dd · X天 / 长期有效 / 到期 --（未知不误报长期）
+    var expireShort: String { sub.expireDisplayText }
 
     var resetDays: Int? {
         guard sub.resetDay >= 1, sub.resetDay <= 31 else { return nil }
@@ -811,7 +822,8 @@ struct SubWidgetView: View {
                         ForEach(Array(subs.enumerated()), id: \.offset) { i, sub in
                             // 卡宽按列宽填满：1 个整行、2 个两列铺满，不靠左留空白
                             SubWidgetCard(sub: sub, color: subColor(i), side: side,
-                                          cardWidth: colW, wide: subs.count == 1, gaugeMode: subs.count == 2)
+                                          cardWidth: colW, wide: subs.count == 1, gaugeMode: subs.count == 2,
+                                          count: subs.count)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)

@@ -175,6 +175,7 @@ struct SubInfo: Codable, Identifiable {
     var used: Int64 = 0
     var total: Int64 = 0
     var expire: Int64 = 0
+    var expireIsLongTerm: Bool = false
     var ok: Bool = false
     var nodeCount: Int = 0
     var todayUsed: Int64 = -1
@@ -186,7 +187,7 @@ struct SubInfo: Codable, Identifiable {
     var loading: Bool = false
     var id: String { name }
     enum CodingKeys: String, CodingKey {
-        case name, used, total, expire, ok, nodeCount, todayUsed, history
+        case name, used, total, expire, expireIsLongTerm, ok, nodeCount, todayUsed, history
         case resetDay, stale, error, updatedAt, loading
     }
     init(name: String) { self.name = name }
@@ -197,6 +198,7 @@ struct SubInfo: Codable, Identifiable {
         used = try c.decodeIfPresent(Int64.self, forKey: .used) ?? 0
         total = try c.decodeIfPresent(Int64.self, forKey: .total) ?? 0
         expire = try c.decodeIfPresent(Int64.self, forKey: .expire) ?? 0
+        expireIsLongTerm = try c.decodeIfPresent(Bool.self, forKey: .expireIsLongTerm) ?? false
         ok = try c.decodeIfPresent(Bool.self, forKey: .ok) ?? false
         nodeCount = try c.decodeIfPresent(Int.self, forKey: .nodeCount) ?? 0
         todayUsed = try c.decodeIfPresent(Int64.self, forKey: .todayUsed) ?? -1
@@ -206,6 +208,24 @@ struct SubInfo: Codable, Identifiable {
         error = try c.decodeIfPresent(String.self, forKey: .error)
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
         loading = false
+    }
+    // 到期显示：保留原始时间戳格式化具体日期（照 Egern 订阅组件口径：
+    // expire 时间戳 -> 日期 + 倒计时；明确长期 -> 长期有效；解析不到 -> 到期 --，不误报长期）
+    var expireDisplayText: String {
+        if expire > 0 {
+            let date = Date(timeIntervalSince1970: TimeInterval(expire))
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "zh_CN")
+            f.dateFormat = "yyyy-MM-dd"
+            let day = f.string(from: date)
+            let seconds = date.timeIntervalSinceNow
+            if seconds <= 0 { return "已到期 \(day)" }
+            if seconds < 86400 {
+                return "到期 \(day) · \(max(1, Int(ceil(seconds / 3600))))小时"
+            }
+            return "到期 \(day) · \(Int(seconds / 86400))天"
+        }
+        return expireIsLongTerm ? "长期有效" : "到期 --"
     }
     var remaining: Int64 { max(0, total - used) }
     var ratio: Double { total > 0 ? min(1, Double(used) / Double(total)) : 0 }
