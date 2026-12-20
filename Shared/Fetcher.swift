@@ -764,7 +764,17 @@ enum Fetcher {
             if info.total <= 0, let gb = Double(config.totalGB), gb > 0 {
                 info.total = Int64(gb * 1073741824)
             }
-            let (today, series) = Store.recordSubUsage(url: url, remaining: info.remaining)
+            var (today, series) = Store.recordSubUsage(url: url, remaining: info.remaining)
+            // 小组件进程与 App 的用量快照可能对不上（小组件自刷新时今日会算成 0），
+            // 同一天的缓存今日/历史只增不减，合并取较大值，与 App 显示一致
+            if let cached = cached, cached.ok,
+               Calendar.current.isDateInToday(cached.updatedAt) {
+                today = max(today, cached.todayUsed)
+                if cached.history.count == 7, series.count == 7 {
+                    series = zip(series, cached.history).map { max($0, $1) }
+                }
+                if series.count == 7 { series[6] = max(series[6], today) }
+            }
             info.todayUsed = today
             info.history = series
             info.updatedAt = Date()

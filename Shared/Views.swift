@@ -7,6 +7,27 @@ enum PillMetrics {
     static let fontSize: CGFloat = 9.5
 }
 
+
+// 订阅卡主题：深色保持深蓝紫，浅色浅底深字，App 与小组件共用
+struct SubTheme {
+    var dark: Bool
+    init(_ scheme: ColorScheme) { dark = scheme == .dark }
+    var primary: Color { dark ? .white : Color(red: 0.07, green: 0.07, blue: 0.12) }
+    var secondary: Color { primary.opacity(dark ? 0.65 : 0.55) }
+    var tertiary: Color { primary.opacity(dark ? 0.6 : 0.5) }
+    var cardBG: Color { dark ? Color.white.opacity(0.08) : Color.white.opacity(0.88) }
+    var track: Color { dark ? Color.white.opacity(0.12) : Color.black.opacity(0.10) }
+    var gradient: [Color] {
+        dark
+            ? [Color(red: 0.10, green: 0.06, blue: 0.20),
+               Color(red: 0.04, green: 0.08, blue: 0.19),
+               Color(red: 0.02, green: 0.07, blue: 0.05)]
+            : [Color(red: 0.96, green: 0.93, blue: 1.00),
+               Color(red: 0.90, green: 0.95, blue: 1.00),
+               Color(red: 0.90, green: 0.98, blue: 0.94)]
+    }
+}
+
 struct Pill: View {
     var text: String
     var color: Color
@@ -60,11 +81,11 @@ struct ServicePill: View {
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.white.opacity(0.18))
+                        .fill(Color.primary.opacity(0.12))
                         .frame(width: 18, height: 18)
                     Image(systemName: iconName)
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(.primary)
                 }
             }
             Text(item.name)

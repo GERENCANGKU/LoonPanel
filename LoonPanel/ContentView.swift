@@ -15,6 +15,8 @@ struct ContentView: View {
     @AppStorage("largeAutoMin", store: Store.defaults) private var largeAutoMin = 10
     @AppStorage("subAutoMin", store: Store.defaults) private var subAutoMin = 60
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
+    var theme: SubTheme { SubTheme(colorScheme) }
 
     var body: some View {
         NavigationStack {
@@ -101,7 +103,7 @@ struct ContentView: View {
             } label: {
                 Image(systemName: "gearshape")
                     .font(.system(size: 20))
-                    .foregroundColor(.white)
+                    .foregroundColor(.primary)
                     .frame(width: 36, height: 36)
                     .contentShape(Rectangle())
             }
@@ -109,10 +111,10 @@ struct ContentView: View {
                 Task { await refresh() }
             } label: {
                 Group {
-                    if loading { ProgressView().tint(.white) } else { Image(systemName: "arrow.clockwise") }
+                    if loading { ProgressView().tint(.primary) } else { Image(systemName: "arrow.clockwise") }
                 }
                 .font(.system(size: 20))
-                .foregroundColor(.white)
+                .foregroundColor(.primary)
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
             }
@@ -213,26 +215,25 @@ struct ContentView: View {
             HStack {
                 Image(systemName: "chart.pie.fill")
                     .foregroundColor(Color(red: 0.75, green: 0.35, blue: 0.95))
-                Text("订阅流量").font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.white)
+                Text(subs.count == 1 && !subs[0].name.isEmpty ? subs[0].name : "订阅流量").font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(theme.primary)
                 Spacer()
                 if let latest = subs.map({ $0.updatedAt }).max() {
                     HStack(spacing: 4) {
-                        Circle().fill(Color.orange).frame(width: 6, height: 6)
                         Text("更新 \(timeText(latest))")
                             .font(.system(size: 11))
-                            .foregroundColor(.white.opacity(0.65))
+                            .foregroundColor(theme.secondary)
                     }
                 }
             }
             if subs.isEmpty {
                 HStack(spacing: 8) {
-                    if hasSubConfigs || subsLoading { ProgressView().tint(.white) }
+                    if hasSubConfigs || subsLoading { ProgressView().tint(theme.primary) }
                     Text(hasSubConfigs || subsLoading
                          ? "订阅已填写，正在获取流量…"
                          : "还没有填写订阅，点右上角设置填写订阅链接后显示流量。")
                         .font(.system(size: 13))
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundColor(theme.primary.opacity(0.85))
                 }
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 .padding(.vertical, 8)
@@ -247,8 +248,21 @@ struct ContentView: View {
             } else if subs.count == 4 {
                 // 4 个订阅：左同心圆环 + 右列表
                 subFourLayout
+            } else if subs.count == 2 {
+                // 2 个订阅：两列正方形卡，等宽等高（与 3 个正方形风格一致）
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(Array(subs.enumerated()), id: \.offset) { i, sub in
+                        SubCardView(sub: sub, color: subColor(i), square: true)
+                            .frame(maxWidth: .infinity)
+                            .aspectRatio(1, contentMode: .fit)
+                    }
+                }
+            } else if subs.count == 1 {
+                // 1 个订阅：单卡填满整行宽度，横向排布，不留半边空白
+                SubCardView(sub: subs[0], color: subColor(0), wide: true)
+                    .frame(maxWidth: .infinity)
             } else {
-                // 1-2 个保持两列；不用 LazyVGrid（滚动区里偶发高度塌陷）
+                // 兜底两列；不用 LazyVGrid（滚动区里偶发高度塌陷）
                 VStack(spacing: 10) {
                     ForEach(Array(stride(from: 0, to: subs.count, by: 2)), id: \.self) { row in
                         HStack(alignment: .top, spacing: 10) {
@@ -266,9 +280,7 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
         .padding(12)
         .background(
-            LinearGradient(colors: [Color(red: 0.10, green: 0.06, blue: 0.20),
-                                    Color(red: 0.04, green: 0.08, blue: 0.19),
-                                    Color(red: 0.02, green: 0.07, blue: 0.05)],
+            LinearGradient(colors: theme.gradient,
                            startPoint: .topLeading, endPoint: .bottomTrailing)
         )
         .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -276,43 +288,43 @@ struct ContentView: View {
     }
 
     var subFourLayout: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 10) {
             ZStack {
                 ForEach(Array(subs.enumerated()), id: \.offset) { i, sub in
-                    let diameter = CGFloat(124 - i * 26)
+                    let diameter = CGFloat(88 - i * 20)
                     Circle()
-                        .stroke(subColor(i).opacity(0.22), lineWidth: 10)
+                        .stroke(subColor(i).opacity(0.22), lineWidth: 7)
                         .frame(width: diameter, height: diameter)
                     Circle()
                         .trim(from: 0, to: sub.ok ? max(0.001, sub.remainRatio) : 0.001)
-                        .stroke(subColor(i), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .stroke(subColor(i), style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .frame(width: diameter, height: diameter)
                 }
             }
-            .frame(width: 134, height: 134)
-            VStack(alignment: .leading, spacing: 10) {
+            .frame(width: 96, height: 96)
+            VStack(alignment: .leading, spacing: 5) {
                 ForEach(Array(subs.enumerated()), id: \.offset) { i, sub in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 5) {
                             Circle().fill(subColor(i)).frame(width: 7, height: 7)
                             Text(sub.name.isEmpty ? "订阅" : sub.name)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(.white)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(theme.primary)
                                 .lineLimit(1)
                             Spacer()
                             if sub.loading && !sub.ok {
                                 Text("获取中…").font(.system(size: 11))
-                                    .foregroundColor(.white.opacity(0.7))
+                                    .foregroundColor(theme.secondary)
                             } else if sub.ok {
                                 Text(sub.total > 0 ? formatBytes(sub.remaining) : "不限量")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(.white)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundColor(theme.primary)
                                     .lineLimit(1)
                                 Text(sub.total > 0 ? "\(Int((sub.remainRatio * 100).rounded()))%" : "")
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(.system(size: 12, weight: .bold))
                                     .foregroundColor(subColor(i))
-                                    .frame(width: 42, alignment: .trailing)
+                                    .frame(width: 38, alignment: .trailing)
                             } else {
                                 Text("失败").font(.system(size: 11, weight: .semibold))
                                     .foregroundColor(.orange)
@@ -320,22 +332,22 @@ struct ContentView: View {
                         }
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
-                                Capsule().fill(Color.white.opacity(0.12))
+                                Capsule().fill(theme.track)
                                 Capsule().fill(subColor(i))
                                     .frame(width: geo.size.width * CGFloat(sub.ok ? sub.remainRatio : 0))
                             }
                         }
-                        .frame(height: 5)
+                        .frame(height: 4)
                         if !sub.ok && !sub.loading, let error = sub.error, !error.isEmpty {
                             Text(error).font(.system(size: 10)).foregroundColor(.orange)
-                                .lineLimit(2)
+                                .lineLimit(1)
                         }
                     }
                 }
             }
-            .padding(10)
+            .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(0.08))
+            .background(theme.cardBG)
             .clipShape(RoundedRectangle(cornerRadius: 14))
         }
     }
@@ -432,6 +444,9 @@ struct ContentView: View {
         subsLoading = true
         subs = await fetchSubs()
         subsLoading = false
+        // 写小组件快照并主动刷新时间线，小组件不再靠自己读配置/并行抓取才有数据
+        Store.saveSubWidgetSnapshot(subs)
+        WidgetCenter.shared.reloadAllTimelines()
         Notifier.requestPermissionIfNeeded()
         Notifier.check(subs: subs)
     }
@@ -512,44 +527,153 @@ struct SubCardView: View {
     var sub: SubInfo
     var color: Color
     var compact: Bool = false
+    var square: Bool = false
+    var wide: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
+    var theme: SubTheme { SubTheme(colorScheme) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 3 : 5) {
+        if wide && sub.ok {
+            singleLayout
+        } else {
+            cardBody
+        }
+    }
+
+    // 1 订阅参考排版：左大圆环+剩%，右白色卡剩余/已用/总量/日均
+    var singleLayout: some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(spacing: 8) {
+                ZStack {
+                    Circle().stroke(color.opacity(0.22), lineWidth: 14)
+                    Circle()
+                        .trim(from: 0, to: max(0.001, sub.remainRatio))
+                        .stroke(color, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 112, height: 112)
+                Text("剩 \(Int((sub.remainRatio * 100).rounded()))%")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(color)
+                    .lineLimit(1)
+            }
+            .frame(width: 124)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("剩余流量")
+                    .font(.system(size: 12))
+                    .foregroundColor(theme.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(remainingNumber)
+                        .font(.system(size: 40, weight: .bold))
+                        .foregroundColor(theme.primary)
+                        .lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
+                    Text(remainingUnit)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(theme.secondary)
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                }
+                HStack(alignment: .top, spacing: 8) {
+                    singleStat("已用", formatBytes(sub.used))
+                    singleStat("总量", sub.total > 0 ? formatBytes(sub.total) : "不限量")
+                    singleStat("日均可用", dailyBudgetText)
+                }
+                Text(forecastText)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(forecastColor)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                Text(singleBottomLine)
+                    .font(.system(size: 12))
+                    .foregroundColor(sub.stale ? .orange : theme.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.cardBG)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    func singleStat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.system(size: 11)).foregroundColor(theme.secondary).lineLimit(1)
+            Text(value).font(.system(size: 14, weight: .semibold))
+                .foregroundColor(theme.primary).lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    var singleBottomLine: String {
+        var parts: [String] = [expireText ?? "长期有效"]
+        if let r = resetDays { parts.append(r == 0 ? "今日重置" : "\(r) 天后重置") }
+        if sub.nodeCount > 0 { parts.append("\(sub.nodeCount) 节点") }
+        parts.append("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
+        if sub.stale { parts.append("缓存") }
+        return parts.joined(separator: " · ")
+    }
+
+    // 2 订阅半圆仪表：弧形进度+下方百分比
+    var gauge: some View {
+        VStack(spacing: 1) {
+            ZStack {
+                Circle().trim(from: 0.5, to: 1.0)
+                    .stroke(color.opacity(0.22), style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                Circle().trim(from: 0.5, to: 0.5 + 0.5 * max(0.001, sub.remainRatio))
+                    .stroke(color, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+            }
+            .frame(width: 60, height: 60)
+            .frame(height: 34, alignment: .top)
+            .clipped()
+            Text("\(Int((sub.remainRatio * 100).rounded()))%")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(color)
+                .lineLimit(1)
+        }
+        .frame(width: 64)
+    }
+
+    var cardBody: some View {
+        VStack(alignment: .leading, spacing: compact ? 3 : (square ? 4 : 5)) {
             HStack(spacing: 5) {
                 Circle().fill(color).frame(width: 7, height: 7)
                 Text(sub.name.isEmpty ? "订阅" : sub.name)
                     .font(.system(size: compact ? 12 : 13, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(theme.primary)
                     .lineLimit(1)
-                Spacer()
-                if sub.nodeCount > 0 {
-                    Text("\(sub.nodeCount) 节点")
-                        .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.6))
-                } else if statusText != "正常" {
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 2)
+                if statusText != "正常" {
                     Text(statusText)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(statusColor)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                } else if sub.nodeCount > 0 {
+                    Text("\(sub.nodeCount) 节点")
+                        .font(.system(size: 11))
+                        .foregroundColor(theme.tertiary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
-            .frame(height: compact ? 14 : nil)
+            .frame(height: (compact || square) ? 14 : nil)
             if sub.loading && !sub.ok {
                 HStack(spacing: 8) {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(theme.primary)
                     Text("正在获取流量…")
                         .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundColor(theme.primary.opacity(0.85))
                 }
                 .padding(.vertical, 16)
             } else if sub.ok && compact {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(remainingNumber)
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(theme.primary)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text(remainingUnit)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.75))
+                        .foregroundColor(theme.primary.opacity(0.75))
                     Spacer()
                     Text(sub.total > 0 ? "\(Int((sub.remainRatio * 100).rounded()))%" : "")
                         .font(.system(size: 12, weight: .bold))
@@ -559,7 +683,7 @@ struct SubCardView: View {
                 .frame(height: 21)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.12))
+                        Capsule().fill(theme.track)
                         Capsule().fill(color)
                             .frame(width: geo.size.width * CGFloat(sub.remainRatio))
                     }
@@ -569,7 +693,7 @@ struct SubCardView: View {
                     bars
                     Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
                         .font(.system(size: 10))
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundColor(theme.primary.opacity(0.85))
                         .lineLimit(1).minimumScaleFactor(0.55)
                         .layoutPriority(1)
                 }
@@ -581,23 +705,141 @@ struct SubCardView: View {
                     .frame(height: 12, alignment: .leading)
                 Text(sub.stale ? "刷新失败（缓存）" : expireShort)
                     .font(.system(size: 10.5))
-                    .foregroundColor(sub.stale ? .orange : .white.opacity(0.6))
+                    .foregroundColor(sub.stale ? .orange : theme.tertiary)
                     .lineLimit(1)
                     .frame(height: 12, alignment: .leading)
+            } else if sub.ok && square {
+                // 2 订阅方卡：内容压缩进正方形，数字单行自动缩字不换行
+                HStack(alignment: .center, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(remainingNumber)
+                                .font(.system(size: 24, weight: .bold))
+                                .foregroundColor(theme.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                                .layoutPriority(1)
+                            Text(remainingUnit)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(theme.primary.opacity(0.75))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        Text("已用 \(formatBytes(sub.used)) / \(sub.total > 0 ? formatBytes(sub.total) : "不限量")")
+                            .font(.system(size: 10))
+                            .foregroundColor(theme.tertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .layoutPriority(1)
+                    Spacer(minLength: 0)
+                    gauge
+                }
+                .frame(height: 50)
+                HStack(alignment: .bottom, spacing: 6) {
+                    bars
+                    Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
+                        .font(.system(size: 11))
+                        .foregroundColor(theme.primary.opacity(0.85))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .layoutPriority(1)
+                }
+                .frame(height: 15, alignment: .bottom)
+                Text("日均可用 \(dailyBudgetText)")
+                    .font(.system(size: 11))
+                    .foregroundColor(theme.primary.opacity(0.75))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(height: 14, alignment: .leading)
+                Text(forecastText)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(forecastColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(height: 14, alignment: .leading)
+                Text(sub.stale ? "\(expireLine) · 缓存" : expireLine)
+                    .font(.system(size: 11))
+                    .foregroundColor(sub.stale ? .orange : theme.tertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(height: 14, alignment: .leading)
+                Spacer(minLength: 0)
+            } else if sub.ok && wide {
+                // 1 订阅宽卡：左剩余/柱状图、右大圆环，底部三项横向铺满
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(remainingNumber)
+                                .font(.system(size: 34, weight: .bold))
+                                .foregroundColor(theme.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                                .layoutPriority(1)
+                            Text(remainingUnit)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(theme.primary.opacity(0.75))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        Text("已用 \(formatBytes(sub.used)) / \(sub.total > 0 ? formatBytes(sub.total) : "不限量")")
+                            .font(.system(size: 11))
+                            .foregroundColor(theme.tertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        HStack(alignment: .bottom, spacing: 8) {
+                            bars
+                            Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
+                                .font(.system(size: 12))
+                                .foregroundColor(theme.primary.opacity(0.85))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                        }
+                        .frame(height: 16, alignment: .bottom)
+                    }
+                    .layoutPriority(1)
+                    Spacer(minLength: 0)
+                    ring
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("日均可用 \(dailyBudgetText)")
+                        .font(.system(size: 12))
+                        .foregroundColor(theme.primary.opacity(0.75))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                    Spacer(minLength: 0)
+                    Text(forecastText)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(forecastColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                    Spacer(minLength: 0)
+                    Text(sub.stale ? "\(expireLine) · 缓存" : expireLine)
+                        .font(.system(size: 12))
+                        .foregroundColor(sub.stale ? .orange : theme.tertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                }
+                if sub.stale, let error = sub.error, !error.isEmpty {
+                    Text("刷新失败：\(error)（显示缓存）")
+                        .font(.system(size: 10))
+                        .foregroundColor(.orange)
+                        .lineLimit(2)
+                }
             } else if sub.ok {
                 HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text(remainingNumber)
                                 .font(.system(size: 26, weight: .bold))
-                                .foregroundColor(.white)
+                                .foregroundColor(theme.primary)
                             Text(remainingUnit)
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.75))
+                                .foregroundColor(theme.primary.opacity(0.75))
                         }
                         Text("已用 \(formatBytes(sub.used)) / \(sub.total > 0 ? formatBytes(sub.total) : "不限量")")
                             .font(.system(size: 10))
-                            .foregroundColor(.white.opacity(0.6))
+                            .foregroundColor(theme.tertiary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
@@ -608,18 +850,18 @@ struct SubCardView: View {
                     bars
                     Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
                         .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundColor(theme.primary.opacity(0.85))
                         .lineLimit(1)
                 }
                 Text("日均可用 \(dailyBudgetText)")
                     .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.75))
+                    .foregroundColor(theme.primary.opacity(0.75))
                 Text(forecastText)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(forecastColor)
                 Text(expireLine)
                     .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.6))
+                    .foregroundColor(theme.tertiary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 if sub.stale, let error = sub.error, !error.isEmpty {
@@ -636,26 +878,28 @@ struct SubCardView: View {
                     .padding(.vertical, 12)
             }
         }
-        .padding(compact ? 7 : 10)
+        .padding(compact ? 7 : (square ? 9 : (wide ? 12 : 10)))
         .frame(maxWidth: .infinity, minHeight: compact ? 0 : 84,
-               maxHeight: compact ? .infinity : nil, alignment: .topLeading)
-        .background(Color.white.opacity(0.08))
+               maxHeight: (compact || square) ? .infinity : nil, alignment: .topLeading)
+        .background(theme.cardBG)
         .clipShape(RoundedRectangle(cornerRadius: 14))
     }
 
     var ring: some View {
         ZStack {
             Circle()
-                .stroke(color.opacity(0.25), lineWidth: 6)
+                .stroke(color.opacity(0.25), lineWidth: square ? 5 : (wide ? 8 : 6))
             Circle()
                 .trim(from: 0, to: max(0.001, sub.remainRatio))
-                .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: square ? 5 : (wide ? 8 : 6), lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text("\(Int((sub.remainRatio * 100).rounded()))%")
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: wide ? 16 : 11, weight: .bold))
                 .foregroundColor(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
-        .frame(width: 46, height: 46)
+        .frame(width: square ? 42 : (wide ? 72 : 46), height: square ? 42 : (wide ? 72 : 46))
     }
 
     var bars: some View {
@@ -738,7 +982,7 @@ struct SubCardView: View {
         if sub.total <= 0 { return ("不限量", .green) }
         let past = sub.history.dropLast().filter { $0 > 0 }
         let values = !past.isEmpty ? Array(past) : (sub.todayUsed > 0 ? [sub.todayUsed] : [])
-        if values.isEmpty { return ("用量统计中…", .white.opacity(0.6)) }
+        if values.isEmpty { return ("用量统计中…", theme.tertiary) }
         let avg = Double(values.reduce(0, +)) / Double(values.count)
         let days = Int(Double(sub.remaining) / avg)
         let limits = [resetDays, expireDays].compactMap { $0 }

@@ -65,23 +65,27 @@ enum Store {
                 if merged[i].totalGB.isEmpty { merged[i].totalGB = cfg.totalGB }
             }
         }
-        if merged.contains(where: {
-            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }) {
-            return merged
-        }
-        // JSON 读不到时用纯文本备份键兜底（保存时同步写 subURL1...4 / subName1...4）
-        var migrated: [SubConfig] = []
+        // 纯文本备份键逐项合并（保存时同步写 subURL1...4 / subName1...4）：
+        // JSON 某份是旧的（比如只有 3 个）时，第 4 个靠纯文本键补回来；
+        // 小组件里 standard 是它自己的容器，必须先读 App Group 那份，空串当没有
         for i in 1...4 {
-            let url = UserDefaults.standard.string(forKey: "subURL\(i)")
-                ?? defaults.string(forKey: "subURL\(i)") ?? ""
-            if !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let name = UserDefaults.standard.string(forKey: "subName\(i)") ?? ""
-                while migrated.count < i - 1 { migrated.append(SubConfig()) }
-                migrated.append(SubConfig(name: name.isEmpty ? "订阅 \(i)" : name, url: url))
+            let url = [defaults.string(forKey: "subURL\(i)"),
+                       UserDefaults.standard.string(forKey: "subURL\(i)")]
+                .compactMap { $0 }
+                .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? ""
+            guard !url.isEmpty else { continue }
+            while merged.count < i { merged.append(SubConfig()) }
+            if merged[i - 1].url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                merged[i - 1].url = url
+            }
+            if merged[i - 1].name.isEmpty {
+                let name = [defaults.string(forKey: "subName\(i)"),
+                            UserDefaults.standard.string(forKey: "subName\(i)")]
+                    .compactMap { $0 }.first { !$0.isEmpty } ?? ""
+                if !name.isEmpty { merged[i - 1].name = name }
             }
         }
-        return migrated.isEmpty ? merged : migrated
+        return merged
     }
     static func saveSubConfigs(_ list: [SubConfig]) {
         // 全空列表不覆盖已保存的链接，防止页面状态未同步时误清
@@ -107,8 +111,33 @@ enum Store {
                 store.set(cfg.name, forKey: "subName\(i + 1)")
             }
         }
+        // 同步写小组件快照：有缓存用缓存，没缓存放占位卡，
+        // 小组件读快照就能显示，不依赖它自己读配置成功
+        let snapshot = list.filter {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }.map { cfg -> SubInfo in
+            if let cached = loadSubInfo(
+                url: cfg.url.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                return cached
+            }
+            var placeholder = SubInfo(name: cfg.name.isEmpty ? "订阅" : cfg.name)
+            placeholder.loading = true
+            return placeholder
+        }
+        if !snapshot.isEmpty { saveSubWidgetSnapshot(snapshot) }
         defaults.synchronize()
         UserDefaults.standard.synchronize()
+    }
+    // App 写给中号订阅小组件的快照（App Group），小组件优先读它
+    static func saveSubWidgetSnapshot(_ subs: [SubInfo]) {
+        guard !subs.isEmpty, let raw = try? JSONEncoder().encode(Array(subs.prefix(4))) else { return }
+        defaults.set(raw, forKey: "subWidgetSubs")
+        defaults.synchronize()
+    }
+    static func loadSubWidgetSnapshot() -> [SubInfo] {
+        guard let raw = defaults.data(forKey: "subWidgetSubs"),
+              let list = try? JSONDecoder().decode([SubInfo].self, from: raw) else { return [] }
+        return list
     }
     static func subKey(_ url: String) -> String {
         var hash: UInt64 = 5381
@@ -122,13 +151,25 @@ enum Store {
         }
     }
     static func loadSubInfo(url: String) -> SubInfo? {
+        // App Group 与本机两份都读：同一天取今日用量较大的那份
+        // （小组件自刷新可能写入今日 0 的版本，不能盖掉 App 的真实今日/历史），
+        // 不同天取更新的那份
+        var candidates: [SubInfo] = []
         for store in [defaults, UserDefaults.standard] {
             if let raw = store.data(forKey: subKey(url) + ".info"),
                let info = try? JSONDecoder().decode(SubInfo.self, from: raw) {
-                return info
+                candidates.append(info)
             }
         }
-        return nil
+        guard candidates.count > 1 else { return candidates.first }
+        let cal = Calendar.current
+        return candidates.max { a, b in
+            if cal.isDate(a.updatedAt, inSameDayAs: b.updatedAt) {
+                if a.todayUsed != b.todayUsed { return a.todayUsed < b.todayUsed }
+                return a.updatedAt < b.updatedAt
+            }
+            return a.updatedAt < b.updatedAt
+        }
     }
     static func recordSubUsage(url: String, remaining: Int64) -> (Int64, [Int64]) {
         let cal = Calendar.current

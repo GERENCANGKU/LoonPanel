@@ -103,11 +103,11 @@ struct WidgetServicePill: View {
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.white.opacity(0.18))
+                        .fill(Color.primary.opacity(0.12))
                         .frame(width: min(18, height - 2), height: min(18, height - 2))
                     Image(systemName: ServicePill(item: item).iconName)
                         .font(.system(size: 8, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(.primary)
                 }
             }
             Text(item.name)
@@ -298,7 +298,10 @@ struct SubEntry: TimelineEntry {
 
 struct SubProvider: TimelineProvider {
     func cachedSubs() -> [SubInfo] {
-        Store.loadSubConfigs()
+        // 优先 App 写入的快照：4 个订阅时小组件自己读配置/抓取失败也不会变空白
+        let snapshot = Store.loadSubWidgetSnapshot()
+        if !snapshot.isEmpty { return snapshot }
+        return Store.loadSubConfigs()
             .filter { !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             .map { cfg in
                 Store.loadSubInfo(url: cfg.url.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -329,7 +332,13 @@ struct SubProvider: TimelineProvider {
                     for await item in group { out.append(item) }
                     return out.sorted { $0.0 < $1.0 }.map { $0.1 }
                 }
-                if fetched.contains(where: { $0.ok }) { subs = fetched }
+                if fetched.contains(where: { $0.ok }) {
+                    // 逐项合并：抓失败的保留快照/缓存卡，绝不整表变空
+                    subs = fetched.enumerated().map { i, item in
+                        if item.ok { return item }
+                        return i < subs.count ? subs[i] : item
+                    }
+                }
             }
             let next = Date().addingTimeInterval(1800)
             completion(Timeline(entries: [SubEntry(date: Date(), subs: subs)], policy: .after(next)))
@@ -341,52 +350,219 @@ struct SubWidgetCard: View {
     var sub: SubInfo
     var color: Color
     var side: CGFloat
-    // 4 个订阅时卡边变小，字号/行高随卡边缩放，内容不溢出
-    var k: CGFloat { min(1, side / 99) }
+    var cardWidth: CGFloat? = nil
+    var wide: Bool = false
+    var gaugeMode: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
+    var theme: SubTheme { SubTheme(colorScheme) }
+    // 与 App 紧凑卡同一套内容：状态/剩余/进度条/7天柱状图+今日/预计/到期。
+    // 2 个时卡边大、字号放大填满；4 个时卡边小、整体缩放压缩，柱状图保留不截断。
+    var k: CGFloat { gaugeMode ? min(1.05, side / 118) : min(1.18, side / 99) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 3 * k) {
+        if wide && sub.ok {
+            singleLayout
+        } else {
+            cardBody
+        }
+    }
+
+    // 1 订阅小组件参考排版：左圆环+剩%，右白卡
+    var singleLayout: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(spacing: 4) {
+                ZStack {
+                    Circle().stroke(color.opacity(0.22), lineWidth: 10)
+                    Circle().trim(from: 0, to: max(0.001, sub.remainRatio))
+                        .stroke(color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 76, height: 76)
+                Text("剩 \(Int((sub.remainRatio * 100).rounded()))%")
+                    .font(.system(size: 12, weight: .semibold)).foregroundColor(color).lineLimit(1)
+            }
+            .frame(width: 86)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("剩余流量").font(.system(size: 10)).foregroundColor(theme.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(remainingNumber).font(.system(size: 28, weight: .bold))
+                        .foregroundColor(theme.primary).lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
+                    Text(remainingUnit).font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(theme.secondary).lineLimit(1)
+                }
+                HStack(alignment: .top, spacing: 6) {
+                    singleStat("已用", formatBytes(sub.used))
+                    singleStat("总量", sub.total > 0 ? formatBytes(sub.total) : "不限量")
+                    singleStat("日均可用", dailyBudgetText)
+                }
+                Text(singleBottomLine).font(.system(size: 10))
+                    .foregroundColor(sub.stale ? .orange : theme.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.55)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.cardBG)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .frame(width: cardWidth ?? side, height: side, alignment: .leading)
+    }
+
+    func singleStat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(.system(size: 9)).foregroundColor(theme.secondary).lineLimit(1)
+            Text(value).font(.system(size: 11, weight: .semibold))
+                .foregroundColor(theme.primary).lineLimit(1).minimumScaleFactor(0.55)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    var singleBottomLine: String {
+        var parts: [String] = [expireShort == "长期" ? "长期有效" : expireShort]
+        if sub.nodeCount > 0 { parts.append("\(sub.nodeCount) 节点") }
+        parts.append("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
+        if sub.stale { parts.append("缓存") }
+        return parts.joined(separator: " · ")
+    }
+
+    var dailyBudgetText: String {
+        var candidates: [Int] = []
+        if let r = resetDays { candidates.append(max(1, r)) }
+        if let e = expireDays, e > 0 { candidates.append(e) }
+        guard let days = candidates.min(), sub.total > 0 else { return "--" }
+        return formatBytes(sub.remaining / Int64(days))
+    }
+
+    // 2 订阅半圆仪表
+    var gauge: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Circle().trim(from: 0.5, to: 1.0)
+                    .stroke(color.opacity(0.22), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                Circle().trim(from: 0.5, to: 0.5 + 0.5 * max(0.001, sub.remainRatio))
+                    .stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+            }
+            .frame(width: 52, height: 52)
+            .frame(height: 30, alignment: .top)
+            .clipped()
+            Text("\(Int((sub.remainRatio * 100).rounded()))%")
+                .font(.system(size: 11, weight: .bold)).foregroundColor(color).lineLimit(1)
+        }
+        .frame(width: 56)
+    }
+
+    var cardBody: some View {
+        VStack(alignment: .leading, spacing: 2 * k) {
             HStack(spacing: 4) {
                 Circle().fill(color).frame(width: 6, height: 6)
                 Text(sub.name.isEmpty ? "订阅" : sub.name)
                     .font(.system(size: 11 * k, weight: .semibold))
-                    .foregroundColor(.white)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .foregroundColor(theme.primary)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                Spacer(minLength: 0)
+                if statusText != "正常" {
+                    Text(statusText)
+                        .font(.system(size: 10 * k, weight: .semibold))
+                        .foregroundColor(statusColor)
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                } else if sub.nodeCount > 0 {
+                    Text("\(sub.nodeCount) 节点")
+                        .font(.system(size: 9 * k))
+                        .foregroundColor(theme.tertiary)
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                }
             }
-            .frame(height: 13 * k)
-            if sub.ok {
+            .frame(height: 12 * k)
+            if sub.ok && gaugeMode {
+                HStack(alignment: .center, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(remainingNumber)
+                                .font(.system(size: 22 * k, weight: .bold))
+                                .foregroundColor(theme.primary)
+                                .lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
+                            Text(remainingUnit)
+                                .font(.system(size: 10 * k, weight: .semibold))
+                                .foregroundColor(theme.primary.opacity(0.75)).lineLimit(1)
+                        }
+                        Text("已用 \(formatBytes(sub.used)) / \(sub.total > 0 ? formatBytes(sub.total) : "不限量")")
+                            .font(.system(size: 9.5 * k)).foregroundColor(theme.tertiary)
+                            .lineLimit(1).minimumScaleFactor(0.55)
+                    }
+                    .layoutPriority(1)
+                    Spacer(minLength: 0)
+                    gauge
+                }
+                .frame(height: 42 * k)
+            } else if sub.ok {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(remainingNumber)
-                        .font(.system(size: 18 * k, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(.system(size: 19 * k, weight: .bold))
+                        .foregroundColor(theme.primary)
                         .lineLimit(1).minimumScaleFactor(0.55)
                     Text(remainingUnit)
                         .font(.system(size: 10 * k, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.75))
+                        .foregroundColor(theme.primary.opacity(0.75))
                     Spacer(minLength: 0)
                     Text(sub.total > 0 ? "\(Int((sub.remainRatio * 100).rounded()))%" : "")
-                        .font(.system(size: 11 * k, weight: .bold))
+                        .font(.system(size: 11.5 * k, weight: .bold))
                         .foregroundColor(color)
                         .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 }
-                .frame(height: 21 * k)
+                .frame(height: 19 * k)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.12))
+                        Capsule().fill(theme.track)
                         Capsule().fill(color)
                             .frame(width: geo.size.width * CGFloat(sub.remainRatio))
                     }
                 }
-                .frame(height: max(3, 4 * k))
-                Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
-                    .font(.system(size: 10 * k))
-                    .foregroundColor(.white.opacity(0.85))
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .frame(height: 12 * k, alignment: .leading)
-                Text(expireText)
-                    .font(.system(size: 10.5 * k))
-                    .foregroundColor(.white.opacity(0.65))
-                    .lineLimit(1).minimumScaleFactor(0.65)
-                    .frame(height: 12 * k, alignment: .leading)
+                .frame(height: max(3, 3.5 * k))
+                HStack(alignment: .bottom, spacing: 4) {
+                    bars
+                    Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
+                        .font(.system(size: 9.5 * k))
+                        .foregroundColor(theme.primary.opacity(0.85))
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .layoutPriority(1)
+                }
+                .frame(height: 13 * k, alignment: .bottom)
+                if wide {
+                    // 1 个宽卡：已用一行，预计与到期横向铺开利用宽度
+                    Text("已用 \(formatBytes(sub.used)) / \(sub.total > 0 ? formatBytes(sub.total) : "不限量")")
+                        .font(.system(size: 10 * k))
+                        .foregroundColor(theme.tertiary)
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                        .frame(height: 11 * k, alignment: .leading)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(forecastText)
+                            .font(.system(size: 10 * k, weight: .semibold))
+                            .foregroundColor(forecastColor)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                        Spacer(minLength: 0)
+                        Text(sub.stale ? "刷新失败（缓存）" : expireShort)
+                            .font(.system(size: 10 * k))
+                            .foregroundColor(sub.stale ? .orange : theme.tertiary)
+                            .lineLimit(1).minimumScaleFactor(0.65)
+                    }
+                    .frame(height: 11 * k)
+                } else {
+                    if gaugeMode {
+                        Text("日均可用 \(dailyBudgetText)")
+                            .font(.system(size: 10 * k)).foregroundColor(theme.primary.opacity(0.75))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .frame(height: 11 * k, alignment: .leading)
+                    }
+                    Text(forecastText)
+                        .font(.system(size: 10 * k, weight: .semibold))
+                        .foregroundColor(forecastColor)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(height: 11 * k, alignment: .leading)
+                    Text(sub.stale ? "刷新失败（缓存）" : expireLine)
+                        .font(.system(size: 10 * k))
+                        .foregroundColor(sub.stale ? .orange : theme.tertiary)
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .frame(height: 11 * k, alignment: .leading)
+                }
+                Spacer(minLength: 0)
             } else {
                 Text("未获取到流量")
                     .font(.system(size: 11 * k))
@@ -395,11 +571,27 @@ struct SubWidgetCard: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(7 * k)
-        .frame(width: side, height: side, alignment: .topLeading)
-        .background(Color.white.opacity(0.08))
+        .padding(6 * k)
+        .frame(width: cardWidth ?? side, height: side, alignment: .topLeading)
+        .background(theme.cardBG)
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
+
+    // 7 天用量柱状图，与 App 同款：今日柱最亮、缺失日淡色小柱
+    var bars: some View {
+        let values = sub.history.count == 7 ? sub.history : [Int64](repeating: -1, count: 7)
+        let maxValue = max(1, values.max() ?? 1)
+        return HStack(alignment: .bottom, spacing: 1.5 * k) {
+            ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(color.opacity(value < 0 ? 0.15 : (index == 6 ? 1 : 0.55)))
+                    .frame(width: max(3, 4.5 * k),
+                           height: value <= 0 ? 3 : max(4, 13 * k * CGFloat(value) / CGFloat(maxValue)))
+            }
+        }
+        .frame(height: 13 * k, alignment: .bottomLeading)
+    }
+
     var remainingNumber: String {
         if sub.total <= 0 { return "不限" }
         let parts = formatBytes(sub.remaining).split(separator: " ")
@@ -410,17 +602,91 @@ struct SubWidgetCard: View {
         let parts = formatBytes(sub.remaining).split(separator: " ")
         return parts.count > 1 ? String(parts[1]) : ""
     }
-    var expireText: String {
-        guard sub.expire > 0 else { return "长期有效" }
-        let seconds = Double(sub.expire) - Date().timeIntervalSince1970
+
+    var expireSeconds: Double? {
+        guard sub.expire > 0 else { return nil }
+        return Double(sub.expire) - Date().timeIntervalSince1970
+    }
+    var expireDays: Int? {
+        guard let seconds = expireSeconds else { return nil }
+        return Int(seconds / 86400)
+    }
+    // 与 App 紧凑卡同一口径：到期 X 小时 / 到期 X 天 / 长期
+    var expireShort: String {
+        guard let seconds = expireSeconds else { return "长期" }
         if seconds <= 0 { return "已到期" }
         if seconds < 86400 { return "到期 \(max(1, Int(ceil(seconds / 3600)))) 小时" }
-        return "\(Int(seconds / 86400)) 天后到期"
+        return "到期 \(Int(seconds / 86400)) 天"
+    }
+
+    var resetDays: Int? {
+        guard sub.resetDay >= 1, sub.resetDay <= 31 else { return nil }
+        let cal = Calendar.current
+        let now = Date()
+        let comps = cal.dateComponents([.year, .month, .day], from: now)
+        func target(year: Int, month: Int) -> Date? {
+            let first = cal.date(from: DateComponents(year: year, month: month, day: 1))
+            guard let first = first,
+                  let days = cal.range(of: .day, in: .month, for: first)?.count else { return nil }
+            return cal.date(from: DateComponents(year: year, month: month,
+                                                 day: min(sub.resetDay, days)))
+        }
+        var date = target(year: comps.year ?? 0, month: comps.month ?? 1)
+        if let d = date, (comps.day ?? 1) > cal.component(.day, from: d) {
+            let nextMonth = (comps.month ?? 1) == 12 ? 1 : (comps.month ?? 1) + 1
+            let nextYear = (comps.month ?? 1) == 12 ? (comps.year ?? 0) + 1 : (comps.year ?? 0)
+            date = target(year: nextYear, month: nextMonth)
+        }
+        guard let date = date else { return nil }
+        let today = cal.startOfDay(for: now)
+        return max(0, cal.dateComponents([.day], from: today, to: date).day ?? 0)
+    }
+
+    var expireLine: String {
+        if !gaugeMode { return expireShort }
+        var parts: [String] = [expireShort == "长期" ? "长期有效" : expireShort]
+        if let r = resetDays { parts.append(r == 0 ? "今日重置" : "\(r) 天后重置") }
+        else if gaugeMode { parts.append("不重置") }
+        return parts.joined(separator: " · ")
+    }
+
+    // 预计够用，与 App 同一算法
+    var forecast: (String, Color) {
+        if sub.total <= 0 { return ("不限量", .green) }
+        let past = sub.history.dropLast().filter { $0 > 0 }
+        let values = !past.isEmpty ? Array(past) : (sub.todayUsed > 0 ? [sub.todayUsed] : [])
+        if values.isEmpty { return ("用量统计中…", theme.tertiary) }
+        let avg = Double(values.reduce(0, +)) / Double(values.count)
+        let days = Int(Double(sub.remaining) / avg)
+        let limits = [resetDays, expireDays].compactMap { $0 }
+        if days > 999 { return ("按近期速度 充足", .green) }
+        if let limit = limits.min() {
+            if days >= limit { return ("预计够用 \(days) 天 ✓", .green) }
+            return ("约 \(days) 天用完 · 早于重置", .orange)
+        }
+        return ("预计还能用 \(days) 天", days <= 7 ? .orange : .green)
+    }
+    var forecastText: String { forecast.0 }
+    var forecastColor: Color { forecast.1 }
+
+    // 右上状态，与 App 同一规则
+    var statusText: String {
+        if sub.stale { return "缓存" }
+        if !sub.ok { return "失败" }
+        if let seconds = expireSeconds, seconds <= 0 { return "已到期" }
+        if sub.total > 0 && sub.remainRatio <= 0.2 { return "偏低" }
+        if let e = expireDays, e <= 7 { return "偏低" }
+        return "正常"
+    }
+    var statusColor: Color {
+        statusText == "已到期" || statusText == "失败" ? .red : .orange
     }
 }
 
 struct SubWidgetView: View {
     var entry: SubEntry
+    @Environment(\.colorScheme) private var colorScheme
+    var theme: SubTheme { SubTheme(colorScheme) }
     var body: some View {
         GeometryReader { geo in
             let subs = Array(entry.subs.prefix(4))
@@ -434,16 +700,15 @@ struct SubWidgetView: View {
                     Image(systemName: "chart.pie.fill")
                         .font(.system(size: 12))
                         .foregroundColor(Color(red: 0.75, green: 0.35, blue: 0.95))
-                    Text("订阅流量")
+                    Text(subs.count == 1 && !subs[0].name.isEmpty ? subs[0].name : "订阅流量")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundColor(theme.primary)
                     Spacer()
                     if let latest = subs.map({ $0.updatedAt }).max() {
                         HStack(spacing: 4) {
-                            Circle().fill(Color.orange).frame(width: 5, height: 5)
                             Text("更新 \(timeText(latest))")
                                 .font(.system(size: 10))
-                                .foregroundColor(.white.opacity(0.65))
+                                .foregroundColor(theme.secondary)
                         }
                     }
                 }
@@ -451,15 +716,14 @@ struct SubWidgetView: View {
                 if subs.isEmpty {
                     Text("还没有填写订阅，打开 App 在设置里填写订阅链接。")
                         .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundColor(theme.primary.opacity(0.85))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 } else {
                     HStack(alignment: .top, spacing: spacing) {
                         ForEach(Array(subs.enumerated()), id: \.offset) { i, sub in
-                            SubWidgetCard(sub: sub, color: subColor(i), side: side)
-                        }
-                        if subs.count < 3 {
-                            Spacer(minLength: 0)
+                            // 卡宽按列宽填满：1 个整行、2 个两列铺满，不靠左留空白
+                            SubWidgetCard(sub: sub, color: subColor(i), side: side,
+                                          cardWidth: colW, wide: subs.count == 1, gaugeMode: subs.count == 2)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -470,9 +734,7 @@ struct SubWidgetView: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
         .containerBackground(for: .widget) {
-            LinearGradient(colors: [Color(red: 0.10, green: 0.06, blue: 0.20),
-                                    Color(red: 0.04, green: 0.08, blue: 0.19),
-                                    Color(red: 0.02, green: 0.07, blue: 0.05)],
+            LinearGradient(colors: theme.gradient,
                            startPoint: .topLeading, endPoint: .bottomTrailing)
         }
     }
