@@ -204,11 +204,11 @@ struct ScoreBarView: View {
                         .frame(width: badgeW)
                         .offset(x: badgeX - badgeW / 2)
                     Text("▼")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundColor(badgeColor)
-                        .offset(x: pos - 5, y: 18)
+                        .offset(x: pos - 6, y: 13)
                 }
-                .frame(height: 30)
+                .frame(height: 28)
                 HStack(spacing: 2) {
                     ForEach(Array(Self.segments.enumerated()), id: \.offset) { _, seg in
                         RoundedRectangle(cornerRadius: 3)
@@ -228,7 +228,7 @@ struct ScoreBarView: View {
                 }
             }
         }
-        .frame(height: 54)
+        .frame(height: 52)
     }
 }
 
