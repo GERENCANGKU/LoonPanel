@@ -341,32 +341,34 @@ struct SubWidgetCard: View {
     var sub: SubInfo
     var color: Color
     var side: CGFloat
+    // 4 个订阅时卡边变小，字号/行高随卡边缩放，内容不溢出
+    var k: CGFloat { min(1, side / 99) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 3 * k) {
             HStack(spacing: 4) {
                 Circle().fill(color).frame(width: 6, height: 6)
                 Text(sub.name.isEmpty ? "订阅" : sub.name)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 11 * k, weight: .semibold))
                     .foregroundColor(.white)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
-            .frame(height: 13)
+            .frame(height: 13 * k)
             if sub.ok {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(remainingNumber)
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.system(size: 18 * k, weight: .bold))
                         .foregroundColor(.white)
                         .lineLimit(1).minimumScaleFactor(0.55)
                     Text(remainingUnit)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 10 * k, weight: .semibold))
                         .foregroundColor(.white.opacity(0.75))
                     Spacer(minLength: 0)
                     Text(sub.total > 0 ? "\(Int((sub.remainRatio * 100).rounded()))%" : "")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 11 * k, weight: .bold))
                         .foregroundColor(color)
                         .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 }
-                .frame(height: 21)
+                .frame(height: 21 * k)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.white.opacity(0.12))
@@ -374,26 +376,26 @@ struct SubWidgetCard: View {
                             .frame(width: geo.size.width * CGFloat(sub.remainRatio))
                     }
                 }
-                .frame(height: 4)
+                .frame(height: max(3, 4 * k))
                 Text("今日 \(sub.todayUsed >= 0 ? formatBytes(sub.todayUsed) : "--")")
-                    .font(.system(size: 10))
+                    .font(.system(size: 10 * k))
                     .foregroundColor(.white.opacity(0.85))
                     .lineLimit(1).minimumScaleFactor(0.6)
-                    .frame(height: 12, alignment: .leading)
+                    .frame(height: 12 * k, alignment: .leading)
                 Text(expireText)
-                    .font(.system(size: 10.5))
+                    .font(.system(size: 10.5 * k))
                     .foregroundColor(.white.opacity(0.65))
                     .lineLimit(1).minimumScaleFactor(0.65)
-                    .frame(height: 12, alignment: .leading)
+                    .frame(height: 12 * k, alignment: .leading)
             } else {
                 Text("未获取到流量")
-                    .font(.system(size: 11))
+                    .font(.system(size: 11 * k))
                     .foregroundColor(.orange)
                     .lineLimit(2)
                 Spacer(minLength: 0)
             }
         }
-        .padding(7)
+        .padding(7 * k)
         .frame(width: side, height: side, alignment: .topLeading)
         .background(Color.white.opacity(0.08))
         .clipShape(RoundedRectangle(cornerRadius: 12))
