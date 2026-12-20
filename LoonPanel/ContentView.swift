@@ -91,10 +91,17 @@ struct ContentView: View {
         return risks
     }
 
+    var titleExtraRisks: [RiskItem] {
+        guard let extra = data?.extraRisks, !extra.isEmpty else {
+            return RiskItem.extraPlaceholders
+        }
+        return extra
+    }
+
     var topBar: some View {
         HStack(alignment: .center, spacing: 16) {
             NavigationLink {
-                RiskSitesView(risks: titleRisks)
+                RiskSitesView(risks: titleRisks, extraRisks: titleExtraRisks)
             } label: {
                 Text("LoonPanel")
                     .font(.system(size: 18, weight: .bold))
@@ -152,7 +159,9 @@ struct ContentView: View {
         let worst = risks.filter { $0.level < 4 }.max { $0.level < $1.level }
         return VStack(alignment: .leading, spacing: 6) {
             NavigationLink {
-                RiskSitesView(risks: risks)
+                RiskSitesView(risks: risks,
+                              extraRisks: data.extraRisks.isEmpty
+                                  ? RiskItem.extraPlaceholders : data.extraRisks)
             } label: {
                 HStack(spacing: 6) {
                     Text("风险检测")

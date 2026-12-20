@@ -24,7 +24,8 @@ struct RiskItem: Codable, Identifiable {
             .compactMap(Double.init)
             .first
         if let number {
-            let score = name == "Net.Coffee" ? 100 - number : number
+            // Net.Coffee 显示信任分、IPX 显示纯净分，都是越高越好，换算成风险分
+            let score = (name == "Net.Coffee" || name == "IPX") ? 100 - number : number
             return min(100, max(0, Int(score.rounded())))
         }
         return [0, 50, 80, 95][min(3, max(0, level))]
@@ -33,6 +34,10 @@ struct RiskItem: Codable, Identifiable {
     static var placeholders: [RiskItem] {
         ["ProxyCheck", "IPPure", "IPApi", "XBuding",
          "HProxy", "IPRegistry", "Net.Coffee", "IPFinal"].map { undetected($0) }
+    }
+    // 按钮页额外两家带分数，抓不到只显示灰色名称；不进首页八家和角标
+    static var extraPlaceholders: [RiskItem] {
+        ["IP透视", "IPX"].map { RiskItem(name: $0, text: "", level: 4) }
     }
     static func graded(_ name: String, _ risk: Int) -> RiskItem {
         if risk >= 80 { return RiskItem(name: name, text: "极高 (\(risk))", level: 3) }
@@ -99,6 +104,7 @@ struct PanelData: Codable {
     var nodeV4: String? = nil
     var nodeV6: String? = nil
     var risks: [RiskItem] = RiskItem.placeholders
+    var extraRisks: [RiskItem] = RiskItem.extraPlaceholders
     var ai: [ServiceItem] = []
     var stream: [ServiceItem] = []
     var updatedAt: Date = Date()
@@ -115,12 +121,47 @@ struct PanelData: Codable {
         }
         return s
     }
+    enum CodingKeys: String, CodingKey {
+        case mediumHead, largeHead, ip, countryCode, city, asn, org, typeLabel
+        case nativeLabel, score, grade, humanPct, riskLine, localV4, localV6
+        case nodeV4, nodeV6, risks, extraRisks, ai, stream, updatedAt
+    }
     var aiOk: Int { ai.filter { $0.ok }.count }
     var streamOk: Int { stream.filter { $0.status == "ok" }.count }
     var updateText: String {
         let f = DateFormatter()
         f.dateFormat = "MM-dd HH:mm"
         return f.string(from: updatedAt)
+    }
+}
+
+// 旧缓存缺新字段（如 extraRisks）时用默认值，不要整份面板数据解码失败变空白
+extension PanelData {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mediumHead = try c.decodeIfPresent(IPHead.self, forKey: .mediumHead)
+        largeHead = try c.decodeIfPresent(IPHead.self, forKey: .largeHead)
+        ip = try c.decodeIfPresent(String.self, forKey: .ip) ?? "—"
+        countryCode = try c.decodeIfPresent(String.self, forKey: .countryCode) ?? ""
+        city = try c.decodeIfPresent(String.self, forKey: .city) ?? ""
+        asn = try c.decodeIfPresent(String.self, forKey: .asn) ?? ""
+        org = try c.decodeIfPresent(String.self, forKey: .org) ?? ""
+        typeLabel = try c.decodeIfPresent(String.self, forKey: .typeLabel) ?? ""
+        nativeLabel = try c.decodeIfPresent(String.self, forKey: .nativeLabel) ?? ""
+        score = try c.decodeIfPresent(Int.self, forKey: .score)
+        grade = try c.decodeIfPresent(String.self, forKey: .grade) ?? ""
+        humanPct = try c.decodeIfPresent(Double.self, forKey: .humanPct)
+        riskLine = try c.decodeIfPresent(String.self, forKey: .riskLine) ?? ""
+        localV4 = try c.decodeIfPresent(String.self, forKey: .localV4)
+        localV6 = try c.decodeIfPresent(String.self, forKey: .localV6)
+        nodeV4 = try c.decodeIfPresent(String.self, forKey: .nodeV4)
+        nodeV6 = try c.decodeIfPresent(String.self, forKey: .nodeV6)
+        risks = try c.decodeIfPresent([RiskItem].self, forKey: .risks) ?? RiskItem.placeholders
+        extraRisks = try c.decodeIfPresent([RiskItem].self, forKey: .extraRisks)
+            ?? RiskItem.extraPlaceholders
+        ai = try c.decodeIfPresent([ServiceItem].self, forKey: .ai) ?? []
+        stream = try c.decodeIfPresent([ServiceItem].self, forKey: .stream) ?? []
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
     }
 }
 

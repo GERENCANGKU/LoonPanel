@@ -65,10 +65,13 @@ enum Fetcher {
         case header(PanelData, Int?, String?)
         case ai([ServiceItem])
         case risks([RiskItem])
+        case extraRisks([RiskItem])
         case stream([ServiceItem])
     }
 
-    static func fetchAll(previous: PanelData? = nil,
+    // includeExtraRisks：按钮页额外两家只在 App 刷新时抓，小组件刷新跳过省请求，
+    // 沿用缓存里上一份分数
+    static func fetchAll(previous: PanelData? = nil, includeExtraRisks: Bool = true,
                          onUpdate: @MainActor @escaping (PanelData) -> Void = { _ in }) async -> PanelData {
         var current = previous ?? PanelData()
         if current.ai.isEmpty {
@@ -78,6 +81,7 @@ enum Fetcher {
             current.stream = streamServices.map { ServiceItem(name: $0.name, status: "unknown") }
         }
         if current.risks.isEmpty { current.risks = RiskItem.placeholders }
+        if current.extraRisks.isEmpty { current.extraRisks = RiskItem.extraPlaceholders }
         let oldIP = current.ip
         let oldRiskIP = current.mediumHead?.ip ?? oldIP
         var riskIP = oldRiskIP
@@ -104,12 +108,16 @@ enum Fetcher {
                     }
                     if riskIP != "—" && oldRiskIP != "—" && riskIP != oldRiskIP {
                         current.risks = RiskItem.placeholders
+                        current.extraRisks = RiskItem.extraPlaceholders
                     }
                     current = applyHeader(current, head)
                     let ip = riskIP
                     group.addTask {
                         .risks(ip != "—" ? await checkRisk(ip: ip, fraud: fraud)
                                          : RiskItem.placeholders)
+                    }
+                    if includeExtraRisks {
+                        group.addTask { .extraRisks(await checkExtraRisks(ip: ip)) }
                     }
                     group.addTask { .stream(await checkStream(exitLoc: exitLoc)) }
                 case .ai(let items):
@@ -118,6 +126,10 @@ enum Fetcher {
                 case .risks(let items):
                     current.risks = mergeRisks(old: current.risks, new: items,
                                                keepOld: riskIP == oldRiskIP)
+                case .extraRisks(let items):
+                    // 头没拿到 IP 时不清空上一份分数，IP 变了才不沿用旧分
+                    current.extraRisks = mergeRisks(old: current.extraRisks, new: items,
+                                                    keepOld: riskIP == oldRiskIP || riskIP == "—")
                 case .stream(let items):
                     current.stream = mergeServices(old: current.stream, new: items,
                                                    keepOld: !headerOK || current.ip == oldIP)
@@ -140,7 +152,10 @@ enum Fetcher {
         let oldRiskIP = current.mediumHead?.ip ?? current.ip
         var riskIP = oldRiskIP
         if let m = head.mediumHead, m.ip != "—", !m.ip.isEmpty {
-            if m.ip != oldRiskIP { current.risks = RiskItem.placeholders }
+            if m.ip != oldRiskIP {
+                current.risks = RiskItem.placeholders
+                current.extraRisks = RiskItem.extraPlaceholders
+            }
             current.mediumHead = m
             riskIP = m.ip
         }
@@ -149,9 +164,13 @@ enum Fetcher {
         if let v = head.nodeV4 { current.nodeV4 = v }
         if let v = head.nodeV6 { current.nodeV6 = v }
         if riskIP != "—" && !riskIP.isEmpty {
-            let items = await checkRisk(ip: riskIP, fraud: fraud)
+            async let riskTask = checkRisk(ip: riskIP, fraud: fraud)
+            async let extraTask = checkExtraRisks(ip: riskIP)
+            let items = await riskTask
             current.risks = mergeRisks(old: current.risks, new: items,
                                        keepOld: riskIP == oldRiskIP)
+            current.extraRisks = mergeRisks(old: current.extraRisks, new: await extraTask,
+                                            keepOld: riskIP == oldRiskIP)
         }
         current.updatedAt = Date()
         Store.save(current)
@@ -525,6 +544,36 @@ enum Fetcher {
         return items
     }
 
+    // 按钮页额外两家：与八家并行抓，单家超时只灰自己，不阻塞其他；
+    // 抓不到 text 留空，按钮只显示灰色名称
+    static func checkExtraRisks(ip: String) async -> [RiskItem] {
+        async let toushi: RiskItem = {
+            // 只能测当前出口，查指定 IP 要过人机验证
+            if let j = await json("https://www.iptoushi.com/api/check?fast=1", timeout: 6),
+               let risk = j["risk"] as? [String: Any], let s = num(risk["score"]) {
+                return .graded("IP透视", min(100, max(0, Int(s.rounded()))))
+            }
+            return RiskItem(name: "IP透视", text: "", level: 4)
+        }()
+        async let ipx: RiskItem = {
+            // 查中号头 IP；分数是纯净度越高越好，颜色按 100-纯净分走风险分档
+            guard ip != "—", !ip.isEmpty else {
+                return RiskItem(name: "IPX", text: "", level: 4)
+            }
+            let enc = ip.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ip
+            if let j = await json("https://ipx.al/api/report/\(enc)", timeout: 7),
+               let health = j["health"] as? [String: Any], let s = num(health["score"]) {
+                let purity = min(100, max(0, Int(s.rounded())))
+                let risk = 100 - purity
+                let word = risk >= 80 ? "极高" : risk >= 70 ? "高危" : risk >= 40 ? "中等" : "低危"
+                let level = risk >= 80 ? 3 : risk >= 70 ? 2 : risk >= 40 ? 1 : 0
+                return RiskItem(name: "IPX", text: "\(word)纯净 (\(purity))", level: level)
+            }
+            return RiskItem(name: "IPX", text: "", level: 4)
+        }()
+        return await [toushi, ipx]
+    }
+
     // MARK: AI 检测
 
     struct AIService { var name: String; var url: String; var provider: String }
@@ -720,7 +769,11 @@ enum Fetcher {
         let deadline = Date().addingTimeInterval(14)
         for ua in uas {
             if Task.isCancelled { break }
-            if info.ok && (bestNodes > 0 || attempts >= 3) { break }
+            // 用量拿到但到期还没拿到时继续换 UA 补到期，不能提前停
+            // （有的 UA 只回用量不回 expire，小组件恰好拿到带 expire 的那份就会出现 App 看不到到期）
+            let expireKnown = info.expire > 0 || info.expireIsLongTerm
+            if info.ok && expireKnown && (bestNodes > 0 || attempts >= 3) { break }
+            if info.ok && attempts >= 6 { break }
             let remaining = deadline.timeIntervalSinceNow
             if remaining <= 0.5 { break }
             attempts += 1
@@ -733,14 +786,37 @@ enum Fetcher {
                 guard let http = resp as? HTTPURLResponse else { continue }
                 let body = String(data: data, encoding: .utf8) ?? ""
                 bestNodes = max(bestNodes, countNodes(body))
-                if !info.ok {
-                    let header = http.value(forHTTPHeaderField: "subscription-userinfo")
-                        ?? capture.userInfoHeader
-                    let bodyHeader = body.range(of: "subscription-userinfo[:=]\\s*([^\\r\\n]+)",
-                                                options: [.regularExpression, .caseInsensitive])
-                        .map { String(body[$0]) }
+                let header = http.value(forHTTPHeaderField: "subscription-userinfo")
+                    ?? capture.userInfoHeader
+                let bodyHeader = body.range(of: "subscription-userinfo[:=]\\s*([^\\r\\n]+)",
+                                            options: [.regularExpression, .caseInsensitive])
+                    .map { String(body[$0]) }
+                if info.ok && info.expire <= 0 && !info.expireIsLongTerm {
+                    // 已有用量只补到期：后续 UA 的头/正文里有 expire 就合并进来
+                    var extra = SubInfo(name: name)
+                    if let header = header ?? bodyHeader {
+                        _ = parseSubHeader(header, into: &extra)
+                    }
+                    if extra.expire <= 0 && !extra.expireIsLongTerm {
+                        _ = parseSubBody(body, into: &extra,
+                                         fallbackTotalGB: Double(config.totalGB) ?? 0)
+                    }
+                    if extra.expire > 0 || extra.expireIsLongTerm {
+                        info.expire = extra.expire
+                        info.expireIsLongTerm = extra.expireIsLongTerm
+                    }
+                } else if !info.ok {
                     if let header = header ?? bodyHeader, parseSubHeader(header, into: &info) {
-                        // 已拿到用量
+                        // 已拿到用量；头里没到期时再从正文补
+                        if info.expire <= 0 && !info.expireIsLongTerm {
+                            var extra = SubInfo(name: name)
+                            if parseSubBody(body, into: &extra,
+                                            fallbackTotalGB: Double(config.totalGB) ?? 0),
+                               extra.expire > 0 || extra.expireIsLongTerm {
+                                info.expire = extra.expire
+                                info.expireIsLongTerm = extra.expireIsLongTerm
+                            }
+                        }
                     } else if parseSubBody(body, into: &info,
                                             fallbackTotalGB: Double(config.totalGB) ?? 0) {
                         // 正文里解析到用量
@@ -760,6 +836,12 @@ enum Fetcher {
             }
         }
         info.nodeCount = bestNodes
+        // 本次没拿到到期但缓存里有已知到期，保留缓存到期不被空值覆盖
+        if info.expire <= 0 && !info.expireIsLongTerm,
+           let cached = cached, cached.expire > 0 || cached.expireIsLongTerm {
+            info.expire = cached.expire
+            info.expireIsLongTerm = cached.expireIsLongTerm
+        }
         if info.ok {
             if info.total <= 0, let gb = Double(config.totalGB), gb > 0 {
                 info.total = Int64(gb * 1073741824)

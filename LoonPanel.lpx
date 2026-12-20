@@ -12,6 +12,7 @@ DOMAIN-SUFFIX,hproxy.com,PROXY
 DOMAIN,api.ipregistry.co,PROXY
 DOMAIN,ip.net.coffee,PROXY
 DOMAIN,ip.xbuding.com,PROXY
+DOMAIN-SUFFIX,iptoushi.com,PROXY
 DOMAIN,api.ipfinal.com,PROXY
 DOMAIN,api64.ipify.org,PROXY
 DOMAIN,ipinfo.io,PROXY

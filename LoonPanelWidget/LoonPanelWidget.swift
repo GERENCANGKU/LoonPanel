@@ -18,7 +18,7 @@ struct Provider: TimelineProvider {
         Task {
             let cached = Store.load()
             let stale = cached == nil || Date().timeIntervalSince(cached!.updatedAt) > 300
-            let data = stale ? await Fetcher.fetchAll(previous: cached) : cached
+            let data = stale ? await Fetcher.fetchAll(previous: cached, includeExtraRisks: false) : cached
             let next = Date().addingTimeInterval(900)
             completion(Timeline(entries: [PanelEntry(date: Date(), data: data)], policy: .after(next)))
         }

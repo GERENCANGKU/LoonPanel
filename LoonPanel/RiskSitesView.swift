@@ -24,6 +24,7 @@ enum RiskSite {
 
 struct RiskSitesView: View {
     var risks: [RiskItem]
+    var extraRisks: [RiskItem] = RiskItem.extraPlaceholders
     @State private var showLoonError = false
 
     var orderedRisks: [RiskItem] {
@@ -35,9 +36,42 @@ struct RiskSitesView: View {
         }
     }
 
-    // 只打开网页的额外站点，不带风险分数。
+    // IP透视/IPX 带分数变色，抓不到灰色只显示名称；CleanIP/IP.SB 只打开网页，用渐变色。
+    @ViewBuilder
+    func siteBackground(for item: RiskItem) -> some View {
+        switch item.name {
+        case "CleanIP":
+            // 官网主题绿渐变
+            LinearGradient(
+                colors: [
+                    Color(red: 0.21, green: 0.77, blue: 0.45),
+                    Color(red: 0.21, green: 0.66, blue: 0.32),
+                    Color(red: 0.08, green: 0.48, blue: 0.25)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case "IP.SB":
+            // 官网 Logo 黑橙渐变
+            LinearGradient(
+                colors: [
+                    Color(red: 0.08, green: 0.08, blue: 0.08),
+                    Color(red: 0.26, green: 0.08, blue: 0.03),
+                    Color(red: 0.92, green: 0.35, blue: 0.05),
+                    Color(red: 0.98, green: 0.45, blue: 0.09)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        default:
+            item.color
+        }
+    }
     var extraSites: [RiskItem] {
-        ["IP透视", "IPX", "CleanIP", "IP.SB"].map {
+        let scored = ["IP透视", "IPX"].map { name in
+            extraRisks.first { $0.name == name } ?? RiskItem(name: name, text: "", level: 4)
+        }
+        return scored + ["CleanIP", "IP.SB"].map {
             RiskItem(name: $0, text: "", level: 4)
         }
     }
@@ -66,7 +100,7 @@ struct RiskSitesView: View {
                                     .padding(.horizontal, 8)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 40)
-                                    .background(item.color)
+                                    .background(siteBackground(for: item))
                                     .clipShape(Capsule())
                             }
                             .buttonStyle(.plain)

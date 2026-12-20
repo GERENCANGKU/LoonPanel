@@ -222,6 +222,10 @@ enum Store {
         guard candidates.count > 1 else { return candidates.first }
         let cal = Calendar.current
         return candidates.max { a, b in
+            // 已知到期的那份优先，旧缓存 expire 为空不能盖掉带到期的新缓存
+            let aExpire = a.expire > 0 || a.expireIsLongTerm
+            let bExpire = b.expire > 0 || b.expireIsLongTerm
+            if aExpire != bExpire { return bExpire }
             if cal.isDate(a.updatedAt, inSameDayAs: b.updatedAt) {
                 if a.todayUsed != b.todayUsed { return a.todayUsed < b.todayUsed }
                 return a.updatedAt < b.updatedAt
