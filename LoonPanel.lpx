@@ -42,3 +42,9 @@ DOMAIN,www.cloudflare.com,PROXY
 DOMAIN,api.ipify.org,PROXY
 DOMAIN,api.ip.sb,PROXY
 DOMAIN,ifconfig.me,PROXY
+DOMAIN-SUFFIX,ippure.com,PROXY
+DOMAIN-SUFFIX,ipapi.is,PROXY
+DOMAIN-SUFFIX,ipregistry.co,PROXY
+DOMAIN-SUFFIX,ipfinal.com,PROXY
+DOMAIN-SUFFIX,cleanip.io,PROXY
+DOMAIN-SUFFIX,ip.sb,PROXY
