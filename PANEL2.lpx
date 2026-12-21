@@ -1,0 +1,8 @@
+#!name = PANEL2（个人仓库）
+#!desc = 数据源二：配合 PANEL App 使用，大号 IP 头检测流量按所选策略组转发，可与数据源一选不同策略组。在插件的策略选择里选要测的策略组。注意：以下域名的流量都会走所选策略组，会覆盖同域名的其他分流。
+#!author = gerencangku
+#!icon = https://raw.githubusercontent.com/gerencangku/PANEL/main/PANEL/Assets.xcassets/AppIcon.appiconset/AppIcon.png?v=2
+#!tag = 工具
+
+[Rule]
+DOMAIN,ipx.al,PROXY

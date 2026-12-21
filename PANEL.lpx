@@ -1,0 +1,50 @@
+#!name = PANEL（个人仓库）
+#!desc = 数据源一：配合 PANEL App 使用，中号 IP 头与风险、AI、流媒体检测流量按所选策略组转发。在插件的策略选择里选要测的策略组；数据源二另装 PANEL2 插件，可选不同策略组。注意：以下域名的流量都会走所选策略组，会覆盖同域名的其他分流。
+#!author = gerencangku
+#!icon = https://raw.githubusercontent.com/gerencangku/PANEL/main/PANEL/Assets.xcassets/AppIcon.appiconset/AppIcon.png?v=2
+#!tag = 工具
+
+[Rule]
+DOMAIN,my.ippure.com,PROXY
+DOMAIN,api.ipapi.is,PROXY
+DOMAIN-SUFFIX,proxycheck.io,PROXY
+DOMAIN-SUFFIX,hproxy.com,PROXY
+DOMAIN,api.ipregistry.co,PROXY
+DOMAIN,ip.net.coffee,PROXY
+DOMAIN,ip.xbuding.com,PROXY
+DOMAIN-SUFFIX,iptoushi.com,PROXY
+DOMAIN,api.ipfinal.com,PROXY
+DOMAIN,api64.ipify.org,PROXY
+DOMAIN,ipinfo.io,PROXY
+DOMAIN-SUFFIX,chatgpt.com,PROXY
+DOMAIN,api.openai.com,PROXY
+DOMAIN-SUFFIX,claude.ai,PROXY
+DOMAIN,api.anthropic.com,PROXY
+DOMAIN-SUFFIX,grok.com,PROXY
+DOMAIN-SUFFIX,perplexity.ai,PROXY
+DOMAIN-SUFFIX,poe.com,PROXY
+DOMAIN-SUFFIX,meta.ai,PROXY
+DOMAIN-SUFFIX,muse.ai,PROXY
+DOMAIN,gemini.google.com,PROXY
+DOMAIN-SUFFIX,netflix.com,PROXY
+DOMAIN-SUFFIX,youtube.com,PROXY
+DOMAIN-SUFFIX,disneyplus.com,PROXY
+DOMAIN-SUFFIX,primevideo.com,PROXY
+DOMAIN-SUFFIX,hbomax.com,PROXY
+DOMAIN-SUFFIX,hulu.com,PROXY
+DOMAIN,open.spotify.com,PROXY
+DOMAIN-SUFFIX,tiktok.com,PROXY
+DOMAIN-SUFFIX,crunchyroll.com,PROXY
+DOMAIN,ani.gamer.com.tw,PROXY
+DOMAIN-SUFFIX,abema.tv,PROXY
+DOMAIN-SUFFIX,bbc.co.uk,PROXY
+DOMAIN,www.cloudflare.com,PROXY
+DOMAIN,api.ipify.org,PROXY
+DOMAIN,api.ip.sb,PROXY
+DOMAIN,ifconfig.me,PROXY
+DOMAIN-SUFFIX,ippure.com,PROXY
+DOMAIN-SUFFIX,ipapi.is,PROXY
+DOMAIN-SUFFIX,ipregistry.co,PROXY
+DOMAIN-SUFFIX,ipfinal.com,PROXY
+DOMAIN-SUFFIX,cleanip.io,PROXY
+DOMAIN-SUFFIX,ip.sb,PROXY

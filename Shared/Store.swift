@@ -6,7 +6,7 @@ enum Store {
     static func keychainSave(_ data: Data) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.gerencangku.LoonPanel",
+            kSecAttrService as String: "com.gerencangku.PANEL",
             kSecAttrAccount as String: "subConfigs",
         ]
         SecItemDelete(query as CFDictionary)
@@ -18,7 +18,7 @@ enum Store {
     static func keychainLoad() -> Data? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.gerencangku.LoonPanel",
+            kSecAttrService as String: "com.gerencangku.PANEL",
             kSecAttrAccount as String: "subConfigs",
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
@@ -27,7 +27,7 @@ enum Store {
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
         return item as? Data
     }
-    static let groupID = "group.com.gerencangku.loonpanel"
+    static let groupID = "group.com.gerencangku.panel"
     static var defaults: UserDefaults {
         UserDefaults(suiteName: groupID) ?? .standard
     }

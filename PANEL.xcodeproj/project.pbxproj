@@ -1,0 +1,440 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = { };
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		000000000000000000000011 /* PANELApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001 /* PANELApp.swift */; };
+		000000000000000000000012 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000002 /* ContentView.swift */; };
+		000000000000000000000013 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* SettingsView.swift */; };
+		000000000000000000000043 /* RiskSitesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000044 /* RiskSitesView.swift */; };
+		000000000000000000000045 /* Notifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000046 /* Notifier.swift */; };
+		000000000000000000000014 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000007 /* Models.swift */; };
+		000000000000000000000019 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000007 /* Models.swift */; };
+		000000000000000000000015 /* Fetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000008 /* Fetcher.swift */; };
+		00000000000000000000001A /* Fetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000008 /* Fetcher.swift */; };
+		000000000000000000000016 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* Store.swift */; };
+		00000000000000000000001B /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* Store.swift */; };
+		000000000000000000000017 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000A /* Views.swift */; };
+		00000000000000000000001C /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000A /* Views.swift */; };
+		000000000000000000000041 /* BrandIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000040 /* BrandIcons.swift */; };
+		000000000000000000000042 /* BrandIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000040 /* BrandIcons.swift */; };
+		000000000000000000000018 /* PANELWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000B /* PANELWidget.swift */; };
+		00000000000000000000001D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000006 /* Assets.xcassets */; };
+		00000000000000000000001E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000E /* Assets.xcassets */; };
+		00000000000000000000001F /* PANELWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 000000000000000000000010 /* PANELWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		000000000000000000000039 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000037 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 00000000000000000000002D;
+			remoteInfo = PANELWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		000000000000000000000028 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				00000000000000000000001F /* PANELWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		00000000000000000000000F /* PANEL.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PANEL.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000010 /* PANELWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PANELWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000001 /* PANELApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PANELApp.swift; sourceTree = "<group>"; };
+		000000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		000000000000000000000003 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		000000000000000000000044 /* RiskSitesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiskSitesView.swift; sourceTree = "<group>"; };
+		000000000000000000000046 /* Notifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifier.swift; sourceTree = "<group>"; };
+		000000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		000000000000000000000005 /* PANEL.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PANEL.entitlements; sourceTree = "<group>"; };
+		000000000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		000000000000000000000007 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		000000000000000000000008 /* Fetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fetcher.swift; sourceTree = "<group>"; };
+		000000000000000000000009 /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		00000000000000000000000A /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		000000000000000000000040 /* BrandIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandIcons.swift; sourceTree = "<group>"; };
+		00000000000000000000000B /* PANELWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PANELWidget.swift; sourceTree = "<group>"; };
+		00000000000000000000000C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		00000000000000000000000D /* PANELWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PANELWidget.entitlements; sourceTree = "<group>"; };
+		00000000000000000000000E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		000000000000000000000027 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000002B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		000000000000000000000020 /*  */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000021 /* PANEL */,
+				000000000000000000000022 /* Shared */,
+				000000000000000000000023 /* PANELWidget */,
+				000000000000000000000024 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		000000000000000000000021 /* PANEL */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000001 /* PANELApp.swift */,
+				000000000000000000000002 /* ContentView.swift */,
+				000000000000000000000003 /* SettingsView.swift */,
+				000000000000000000000044 /* RiskSitesView.swift */,
+				000000000000000000000046 /* Notifier.swift */,
+				000000000000000000000004 /* Info.plist */,
+				000000000000000000000005 /* PANEL.entitlements */,
+				000000000000000000000006 /* Assets.xcassets */,
+			);
+			path = PANEL;
+			sourceTree = "<group>";
+		};
+		000000000000000000000022 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000007 /* Models.swift */,
+				000000000000000000000008 /* Fetcher.swift */,
+				000000000000000000000009 /* Store.swift */,
+				00000000000000000000000A /* Views.swift */,
+				000000000000000000000040 /* BrandIcons.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		000000000000000000000023 /* PANELWidget */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000000B /* PANELWidget.swift */,
+				00000000000000000000000C /* Info.plist */,
+				00000000000000000000000D /* PANELWidget.entitlements */,
+				00000000000000000000000E /* Assets.xcassets */,
+			);
+			path = PANELWidget;
+			sourceTree = "<group>";
+		};
+		000000000000000000000024 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000000F /* PANEL.app */,
+				000000000000000000000010 /* PANELWidget.appex */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		00000000000000000000002C /* PANEL */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00000000000000000000002F /* Build configuration list for PBXNativeTarget "PANEL" */;
+			buildPhases = (
+				000000000000000000000025 /* Sources */,
+				000000000000000000000027 /* Frameworks */,
+				000000000000000000000026 /* Resources */,
+				000000000000000000000028 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				000000000000000000000038 /* PBXTargetDependency */,
+			);
+			name = PANEL;
+			productName = PANEL;
+			productReference = 00000000000000000000000F /* PANEL.app */;
+			productType = "com.apple.product-type.application";
+		};
+		00000000000000000000002D /* PANELWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000030 /* Build configuration list for PBXNativeTarget "PANELWidget" */;
+			buildPhases = (
+				000000000000000000000029 /* Sources */,
+				00000000000000000000002B /* Frameworks */,
+				00000000000000000000002A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PANELWidget;
+			productName = PANELWidget;
+			productReference = 000000000000000000000010 /* PANELWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		000000000000000000000037 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					00000000000000000000002C = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					00000000000000000000002D = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = 00000000000000000000002E /* Build configuration list for PBXProject "PANEL" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 000000000000000000000020;
+			productRefGroup = 000000000000000000000024 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				00000000000000000000002C /* PANEL */,
+				00000000000000000000002D /* PANELWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		000000000000000000000026 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000001D /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000002A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000001E /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		000000000000000000000025 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000011 /* PANELApp.swift in Sources */,
+				000000000000000000000012 /* ContentView.swift in Sources */,
+				000000000000000000000013 /* SettingsView.swift in Sources */,
+				000000000000000000000043 /* RiskSitesView.swift in Sources */,
+				000000000000000000000045 /* Notifier.swift in Sources */,
+				000000000000000000000014 /* Models.swift in Sources */,
+				000000000000000000000015 /* Fetcher.swift in Sources */,
+				000000000000000000000016 /* Store.swift in Sources */,
+				000000000000000000000017 /* Views.swift in Sources */,
+				000000000000000000000041 /* BrandIcons.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000029 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000018 /* PANELWidget.swift in Sources */,
+				000000000000000000000019 /* Models.swift in Sources */,
+				00000000000000000000001A /* Fetcher.swift in Sources */,
+				00000000000000000000001B /* Store.swift in Sources */,
+				00000000000000000000001C /* Views.swift in Sources */,
+				000000000000000000000042 /* BrandIcons.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		000000000000000000000038 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 00000000000000000000002D /* PANELWidget */;
+			targetProxy = 000000000000000000000039 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		000000000000000000000031 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = -Onone;
+			};
+			name = Debug;
+		};
+		000000000000000000000032 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		000000000000000000000033 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PANEL/PANEL.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 47;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PANEL/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.0.50;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.PANEL;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		000000000000000000000034 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PANEL/PANEL.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 47;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PANEL/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.0.50;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.PANEL;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		000000000000000000000035 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PANELWidget/PANELWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 47;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PANELWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.0.50;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.PANEL.PANELWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		000000000000000000000036 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PANELWidget/PANELWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 47;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PANELWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.0.50;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gerencangku.PANEL.PANELWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		00000000000000000000002E /* Build configuration list for PBXProject "PANEL" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000031 /* Debug */,
+				000000000000000000000032 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000002F /* Build configuration list for PBXNativeTarget "PANEL" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000033 /* Debug */,
+				000000000000000000000034 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000030 /* Build configuration list for PBXNativeTarget "PANELWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000035 /* Debug */,
+				000000000000000000000036 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 000000000000000000000037 /* Project object */;
+}
