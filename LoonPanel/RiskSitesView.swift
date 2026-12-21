@@ -26,6 +26,8 @@ struct RiskSitesView: View {
     var risks: [RiskItem]
     var extraRisks: [RiskItem] = RiskItem.extraPlaceholders
     @State private var showLoonError = false
+    @State private var showProxyPicker = false
+    @State private var failedApp = ""
 
     var orderedRisks: [RiskItem] {
         let order = ["ProxyCheck", "IPApi", "HProxy", "IPRegistry",
@@ -83,6 +85,14 @@ struct RiskSitesView: View {
         }
     }
 
+    func openProxy(_ scheme: String, name: String) {
+        if let url = URL(string: scheme) {
+            UIApplication.shared.open(url) { ok in
+                if !ok { failedApp = name; showLoonError = true }
+            }
+        } else { failedApp = name; showLoonError = true }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
@@ -119,15 +129,9 @@ struct RiskSitesView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
                 Button {
-                    if let url = URL(string: "loon://") {
-                        UIApplication.shared.open(url) { ok in
-                            if !ok { showLoonError = true }
-                        }
-                    } else {
-                        showLoonError = true
-                    }
+                    showProxyPicker = true
                 } label: {
-                    Label("打开 Loon", systemImage: "arrow.up.forward.app")
+                    Label("打开代理软件", systemImage: "arrow.up.forward.app")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(Color(red: 0.35, green: 0.05, blue: 0.20))
                         .frame(maxWidth: .infinity)
@@ -152,10 +156,17 @@ struct RiskSitesView: View {
         }
         .navigationTitle("风险检测")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("打不开 Loon", isPresented: $showLoonError) {
+        .confirmationDialog("打开代理软件", isPresented: $showProxyPicker, titleVisibility: .visible) {
+            Button("Loon") { openProxy("loon://", name: "Loon") }
+            Button("Egern") { openProxy("egern://", name: "Egern") }
+            Button("Shadowrocket") { openProxy("shadowrocket://", name: "Shadowrocket") }
+            Button("Quantumult X") { openProxy("quantumult-x://", name: "Quantumult X") }
+            Button("取消", role: .cancel) { }
+        }
+        .alert("打不开\(failedApp)", isPresented: $showLoonError) {
             Button("好", role: .cancel) { }
         } message: {
-            Text("请确认已安装 Loon。")
+            Text("请确认已安装。")
         }
     }
 }
