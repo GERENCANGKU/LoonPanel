@@ -100,7 +100,7 @@ struct ContentView: View {
             NavigationLink {
                 RiskSitesView(risks: titleRisks, extraRisks: titleExtraRisks)
             } label: {
-                Text("LoonPanel")
+                Text("PANEL")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.primary)
                     .lineLimit(1)

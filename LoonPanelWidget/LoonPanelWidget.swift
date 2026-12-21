@@ -288,7 +288,7 @@ struct LoonPanelWidget: Widget {
         StaticConfiguration(kind: "LoonPanelWidget", provider: Provider()) { entry in
             LoonPanelWidgetView(entry: entry)
         }
-        .configurationDisplayName("LoonPanel")
+        .configurationDisplayName("PANEL")
         .description("出口 IP、风险检测与服务可用情况")
         .supportedFamilies([.systemMedium, .systemLarge])
         .contentMarginsDisabled()
