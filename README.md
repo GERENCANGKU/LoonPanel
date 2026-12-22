@@ -1,6 +1,6 @@
 # PANEL
 
-配合 Loon 插件显示指定节点的出口信息、风险检测、服务可用情况与订阅流量，带桌面小组件。
+配合 Loon 插件或直接联网显示指定节点的出口信息、风险检测、服务可用情况与订阅流量，带桌面小组件。
 
 个人留档仓库仅限个人使用，其他人不得使用！！
 Personal archive repository for personal use only. Others must not use it!!
