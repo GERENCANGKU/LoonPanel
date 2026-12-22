@@ -3,15 +3,39 @@ import Foundation
 enum Fetcher {
     static let ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
-    static let session: URLSession = {
+    // 抓取模式：plugin=插件分流（跟随系统代理，检测域名由 Loon 插件指到所选策略组）；
+    // direct=直接联网（不走系统 HTTP 代理设置，App 直接抓，出口跟随 Loon 规则或真实 IP）
+    static var fetchMode: String {
+        Store.defaults.string(forKey: "fetchMode") ?? "plugin"
+    }
+
+    static let session: URLSession = makeSession(direct: false)
+    static let directSession: URLSession = makeSession(direct: true)
+
+    static func makeSession(direct: Bool) -> URLSession {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 8
         cfg.timeoutIntervalForResource = 10
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         cfg.httpMaximumConnectionsPerHost = 8
         cfg.waitsForConnectivity = false
+        if direct {
+            // 明确关掉系统 HTTP/HTTPS/SOCKS 代理（空字典是跟随系统，不能用）；
+            // TUN 模式下流量仍会被 Loon 接管，此时出口由 Loon 规则决定，
+            // 关掉 Loon 才是真实 IP
+            cfg.connectionProxyDictionary = [
+                "HTTPEnable": 0,
+                "HTTPSEnable": 0,
+                "SOCKSEnable": 0,
+                "ProxyAutoConfigEnable": 0,
+            ]
+        }
         return URLSession(configuration: cfg)
-    }()
+    }
+
+    static var activeSession: URLSession {
+        fetchMode == "direct" ? directSession : session
+    }
 
     static func request(_ url: String, timeout: TimeInterval = 7, method: String = "GET",
                         headers: [String: String] = [:], body: Data? = nil) async -> (Data, Int)? {
@@ -24,7 +48,7 @@ enum Fetcher {
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         req.httpBody = body
         do {
-            let (data, resp) = try await session.data(for: req)
+            let (data, resp) = try await activeSession.data(for: req)
             return (data, (resp as? HTTPURLResponse)?.statusCode ?? 0)
         } catch { return nil }
     }
@@ -782,7 +806,7 @@ enum Fetcher {
             req.cachePolicy = .reloadIgnoringLocalCacheData
             let capture = RedirectCapture()
             do {
-                let (data, resp) = try await session.data(for: req, delegate: capture)
+                let (data, resp) = try await activeSession.data(for: req, delegate: capture)
                 guard let http = resp as? HTTPURLResponse else { continue }
                 let body = String(data: data, encoding: .utf8) ?? ""
                 bestNodes = max(bestNodes, countNodes(body))

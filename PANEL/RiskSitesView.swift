@@ -25,6 +25,7 @@ enum RiskSite {
 struct RiskSitesView: View {
     var risks: [RiskItem]
     var extraRisks: [RiskItem] = RiskItem.extraPlaceholders
+    @AppStorage("fetchMode", store: Store.defaults) private var fetchMode = "plugin"
     @State private var showLoonError = false
     @State private var showProxyPicker = false
     @State private var failedApp = ""
@@ -100,7 +101,8 @@ struct RiskSitesView: View {
                     HStack(spacing: 10) {
                         ForEach(row) { item in
                             NavigationLink {
-                                WebPageView(title: item.name, url: RiskSite.url(for: item.name))
+                                WebPageView(title: item.name, url: RiskSite.url(for: item.name),
+                                            direct: fetchMode == "direct")
                             } label: {
                                 Text(item.text.isEmpty ? item.name : "\(item.name) · \(item.text)")
                                     .font(.system(size: 13, weight: .semibold))
@@ -123,7 +125,9 @@ struct RiskSitesView: View {
                         }
                     }
                 }
-                Text("点任意按钮在 App 内打开网站，测的是当前出口 IP。")
+                Text(fetchMode == "direct"
+                     ? "直接联网模式：点任意按钮在 App 内打开网站，不经插件，测的是当前规则出口 IP。"
+                     : "点任意按钮在 App 内打开网站，测的是插件所选策略组的出口 IP。")
                     .font(.system(size: 12))
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -174,6 +178,7 @@ struct RiskSitesView: View {
 struct WebPageView: View {
     var title: String
     var url: URL
+    var direct: Bool = false
     @State private var reloadCount = 0
     @State private var progress: Double = 0
     @State private var loading = true
@@ -184,7 +189,7 @@ struct WebPageView: View {
                 ProgressView(value: min(max(progress, 0.05), 1))
                     .progressViewStyle(.linear)
             }
-            WebView(url: url, reloadCount: reloadCount,
+            WebView(url: url, reloadCount: reloadCount, direct: direct,
                     progress: $progress, loading: $loading)
         }
         .navigationTitle(title)
@@ -204,6 +209,7 @@ struct WebPageView: View {
 struct WebView: UIViewRepresentable {
     var url: URL
     var reloadCount: Int
+    var direct: Bool = false
     @Binding var progress: Double
     @Binding var loading: Bool
 
@@ -212,6 +218,14 @@ struct WebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
+        if direct {
+            // 直接联网：用独立的非持久化数据存储，避免复用插件模式的连接池和缓存，
+            // 切模式后打开的页面按当前规则重新走。WKWebView 没有关系统代理的接口，
+            // Loon 开 TUN 时出口仍由 Loon 规则决定，关掉 Loon 测真实 IP。
+            let store = WKWebsiteDataStore.nonPersistent()
+            store.proxyConfigurations = []
+            config.websiteDataStore = store
+        }
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true

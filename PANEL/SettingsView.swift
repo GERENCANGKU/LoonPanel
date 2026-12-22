@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage("notifyEnabled", store: Store.defaults) private var notifyEnabled = true
     @AppStorage("notifyThreshold", store: Store.defaults) private var notifyThreshold = 20
     @AppStorage("badgeMode", store: Store.defaults) private var badgeMode = "remain"
+    @AppStorage("fetchMode", store: Store.defaults) private var fetchMode = "plugin"
     @Binding var maskIP: Bool
     @Binding var subConfigs: [SubConfig]
     // 表单草稿：只有点完成/保存才写回，下拉关闭丢弃
@@ -23,6 +24,18 @@ struct SettingsView: View {
             Form {
                 Section("显示") {
                     Toggle("遮住 IP 中间段", isOn: $maskIP)
+                }
+                Section("数据抓取模式") {
+                    Picker("模式", selection: $fetchMode) {
+                        Text("插件分流").tag("plugin")
+                        Text("直接联网").tag("direct")
+                    }
+                    .pickerStyle(.segmented)
+                    Text(fetchMode == "direct"
+                         ? "直接联网：不装插件也能抓，出口跟随 Loon 当时的规则，关掉 Loon 测真实 IP；没法指定测哪个策略组，两个头可能测到同一个出口。"
+                         : "插件分流：检测域名由 Loon 插件指到所选策略组，两个头可测不同出口。")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                 }
                 Section("自动刷新（App 前台时）") {
                     intervalPicker("中号卡", selection: $mediumAutoMin)
@@ -93,7 +106,9 @@ struct SettingsView: View {
                         .foregroundColor(.secondary)
                 }
                 Section("说明") {
-                    Text("检测流量由 Loon 插件按所选策略组转发，换节点后下拉刷新即可。")
+                    Text(fetchMode == "direct"
+                         ? "直接联网模式下检测流量不经插件转发，换节点后下拉刷新即可。"
+                         : "检测流量由 Loon 插件按所选策略组转发，换节点后下拉刷新即可。")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
